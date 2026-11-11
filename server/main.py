@@ -6,6 +6,9 @@ Collects timestamps, calculates times, and serves the web UI.
 """
 
 import asyncio
+import csv
+import io
+import re
 import socket
 import json
 import time
@@ -23,10 +26,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse, FileResponse, Response
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 import uvicorn
 
-from timing import DEVICE_IDS, Event, EventKind, SystemState, TimingCore, TimingRecord
+from timing import DEVICE_IDS, FORWARD, Event, EventKind, SystemState, TimingCore, TimingRecord
 
 # Try importing gpiozero
 try:
@@ -47,6 +50,9 @@ SPEAK_SCRIPT = '/opt/piper/speak.sh'
 ESPEAK = '/usr/bin/espeak-ng'
 
 AUTO_REARM_MAX_S = 30 * 60
+# A beam blocked for longer than this is not a passing stone: misaligned or obstructed.
+BEAM_STUCK_AFTER_S = 3.0
+PING_INTERVAL_S = 5.0
 
 # Logging
 logging.basicConfig(
@@ -63,10 +69,15 @@ class Settings(BaseModel):
     speak_tee_hog: bool = True
     speak_hog_hog: bool = False
     speak_ready: bool = True
-    # After the first trigger, force ARMED again if the run hasn't been rearmed
-    # within auto_rearm_after_s (recovers from aborted runs / missed sensors).
+    # Arm again by itself auto_rearm_after_s after a stone is done, i.e. after it
+    # passed the far hog line or we stopped waiting for it (hog_far_timeout_s).
     auto_rearm_enabled: bool = False
-    auto_rearm_after_s: int = 120
+    auto_rearm_after_s: int = 3
+    # Also time stones thrown from the far end (far hog → near hog → tee). Off by
+    # default: without a sensor at the far tee line those get no tee-hog split.
+    two_way_enabled: bool = False
+    # Speaker volume in percent, applied at startup. None = leave the mixer alone.
+    speaker_volume: Optional[int] = Field(default=None, ge=0, le=100)
 
     @field_validator('auto_rearm_after_s', mode='before')
     @classmethod
@@ -85,6 +96,11 @@ class SettingsUpdate(BaseModel):
     speak_ready: Optional[bool] = None
     auto_rearm_enabled: Optional[bool] = None
     auto_rearm_after_s: Optional[float] = None
+    two_way_enabled: Optional[bool] = None
+
+
+class VolumeUpdate(BaseModel):
+    volume: int = Field(ge=0, le=100)
 
 
 def spoken_time(time_ms: float) -> str:
@@ -151,6 +167,17 @@ class StoneTimerServer:
         # Warn when a sensor's clock appears to be this far from ours (see _clock_offset_ms).
         self.clock_skew_warn_ms: float = float(server_cfg.get('clock_skew_warn_ms', 25.0))
         self._clock_warned: set[str] = set()
+        # Beam state of the local hog_close sensor (None = unknown / no GPIO).
+        self.local_beam: dict = {'blocked': None, 'since': None}
+
+        # No hog_close this long after a tee trigger: it wasn't a stone, arm again. 0 = never.
+        self.misfire_timeout_s: float = float(server_cfg.get('misfire_timeout_s', 8.0))
+        # No hog_far this long after hog_close: the stone didn't get there. Also how
+        # long a stone from the far end gets to travel from hog_far to hog_close.
+        self.hog_far_timeout_s: float = float(server_cfg.get('hog_far_timeout_s', 25.0))
+        # Stones from the far end: no tee trigger this long after hog_close means
+        # the stone stopped before the tee line.
+        self.hog_tee_timeout_s: float = float(server_cfg.get('hog_tee_timeout_s', 12.0))
 
         # Defaults come from config.yaml; the persisted runtime settings override them.
         speech_cfg = server_cfg.get('speech', {}) or {}
@@ -163,10 +190,14 @@ class StoneTimerServer:
             speak_ready=speech_cfg.get('speak_ready', defaults.speak_ready),
             auto_rearm_enabled=auto_rearm_cfg.get('enabled', defaults.auto_rearm_enabled),
             auto_rearm_after_s=auto_rearm_cfg.get('after_s', defaults.auto_rearm_after_s),
+            two_way_enabled=server_cfg.get('two_way', defaults.two_way_enabled),
         )
         self._load_runtime_settings()
+        self.core.two_way = self.settings.two_way_enabled
 
-        self._auto_rearm_future = None  # concurrent.futures.Future from run_coroutine_threadsafe
+        # Pending named timers (concurrent.futures.Future from run_coroutine_threadsafe)
+        self._timers: dict[str, object] = {}
+        self._volume_control: Optional[str] = None
 
         self.udp_socket: Optional[socket.socket] = None
         self._udp_thread = None
@@ -201,6 +232,8 @@ class StoneTimerServer:
                 bounce_time=debounce_s
             )
             self.sensor_button.when_pressed = self._local_sensor_triggered
+            self.sensor_button.when_released = self._local_beam_restored
+            self._set_local_beam(bool(self.sensor_button.is_pressed))
             logger.info(f"Timing sensor on GPIO {sensor_pin}")
 
             # Arm sensor (IR) to arm the system
@@ -223,8 +256,23 @@ class StoneTimerServer:
         trigger_time = time.time_ns()
         try:
             self.handle_trigger('hog_close', trigger_time)
+            self._set_local_beam(True)
         except Exception:
             logger.exception("Error handling local trigger")
+
+    def _local_beam_restored(self):
+        try:
+            self._set_local_beam(False)
+        except Exception:
+            logger.exception("Error handling local beam change")
+
+    def _set_local_beam(self, blocked: bool) -> None:
+        with self._lock:
+            changed = self.local_beam['blocked'] != blocked
+            if changed:
+                self.local_beam = {'blocked': blocked, 'since': time.time()}
+        if changed:
+            self.push_sensors()
 
     def _arm_sensor_triggered(self):
         """Callback for arm sensor (IR)."""
@@ -287,7 +335,7 @@ class StoneTimerServer:
         msg_type = payload.get('type')
         device_id = payload.get('device_id')
         timestamp_ns = payload.get('timestamp_ns')
-        if msg_type not in ('trigger', 'heartbeat'):
+        if msg_type not in ('trigger', 'heartbeat', 'beam'):
             return
         if device_id not in DEVICE_IDS:
             logger.warning(f"Ignoring {msg_type} from unknown device {device_id!r} ({addr})")
@@ -299,29 +347,69 @@ class StoneTimerServer:
         offset_ms = None
         if msg_type == 'heartbeat' and timestamp_ns is not None:
             offset_ms = (received_ns - timestamp_ns) / 1_000_000
-        self._mark_sensor_seen(device_id, addr, source=msg_type, offset_ms=offset_ms)
+
+        # Beam state: a trigger means the beam just broke; sensors report when it is
+        # restored ('beam') and repeat the current state in every heartbeat.
+        if msg_type == 'trigger':
+            beam_blocked = True
+        else:
+            beam_blocked = payload.get('blocked' if msg_type == 'beam' else 'beam_blocked')
+            if not isinstance(beam_blocked, bool):
+                beam_blocked = None
+
+        beam_changed = self._mark_sensor_seen(device_id, addr, source=msg_type,
+                                              offset_ms=offset_ms, beam_blocked=beam_blocked)
 
         if msg_type == 'trigger' and timestamp_ns is not None:
             self.handle_trigger(device_id, timestamp_ns)
+        if beam_changed:
+            self.push_sensors()
 
     # --- sensor status --------------------------------------------------
 
-    def _mark_sensor_seen(self, device_id: str, addr, source: str, offset_ms: Optional[float] = None):
-        """Record that a sensor was seen recently (heartbeat or trigger)."""
+    def _mark_sensor_seen(self, device_id: str, addr, source: str, offset_ms: Optional[float] = None,
+                          beam_blocked: Optional[bool] = None) -> bool:
+        """Record that a sensor was seen recently. Returns True if its beam state changed."""
         try:
             ip, port = addr
         except Exception:
             ip, port = None, None
+        now = time.time()
         with self._lock:
-            meta = self.sensor_last_seen.setdefault(device_id, {'offsets_ms': deque(maxlen=6)})
+            meta = self.sensor_last_seen.setdefault(device_id, {
+                'offsets_ms': deque(maxlen=6), 'beam_blocked': None, 'beam_since': None,
+                'reports_beam': False,
+            })
+            # A trigger only tells us the beam broke. Unless the sensor also reports
+            # when it is restored (older sensor software and the simulator don't),
+            # we'd show it as blocked forever.
+            if source == 'trigger':
+                if not meta['reports_beam']:
+                    beam_blocked = None
+            elif beam_blocked is not None:
+                meta['reports_beam'] = True
             meta.update({
-                'last_seen_ts': time.time(),
+                'last_seen_ts': now,
                 'ip': ip,
                 'port': port,
                 'source': source,
             })
             if offset_ms is not None:
                 meta['offsets_ms'].append(offset_ms)
+            if beam_blocked is not None and beam_blocked != meta['beam_blocked']:
+                meta['beam_blocked'] = beam_blocked
+                meta['beam_since'] = now
+                return True
+        return False
+
+    def _clock_ok(self, device_id: str) -> Optional[bool]:
+        """False if the sensor is online with a flagged clock, None if unknown."""
+        with self._lock:
+            meta = self.sensor_last_seen.get(device_id)
+            if meta is None or time.time() - meta['last_seen_ts'] > self.sensor_timeout_s:
+                return None
+            offset_ms = self._clock_offset_ms(meta)
+        return None if offset_ms is None else abs(offset_ms) <= self.clock_skew_warn_ms
 
     @staticmethod
     def _clock_offset_ms(meta: dict) -> Optional[float]:
@@ -356,14 +444,19 @@ class StoneTimerServer:
 
                 if meta is None:
                     # Local hog_close doesn't send heartbeats; show it as "local" (neutral).
+                    local = device_id == 'hog_close'
+                    blocked = self.local_beam['blocked'] if local else None
+                    since = self.local_beam['since'] if local else None
                     out.append({
                         **s,
-                        'status': 'local' if device_id == 'hog_close' else 'offline',
+                        'status': 'local' if local else 'offline',
                         'last_seen_s_ago': None,
                         'ip': None,
                         'source': None,
                         'clock_offset_ms': None,
                         'clock_ok': None,
+                        'beam_blocked': blocked,
+                        'beam_stuck': bool(blocked) and now - since > BEAM_STUCK_AFTER_S,
                     })
                     continue
 
@@ -378,6 +471,10 @@ class StoneTimerServer:
                     'source': meta.get('source'),
                     'clock_offset_ms': None if offset_ms is None else round(offset_ms, 1),
                     'clock_ok': None if offset_ms is None else abs(offset_ms) <= self.clock_skew_warn_ms,
+                    # None: offline, or a sensor running software that doesn't report it
+                    'beam_blocked': meta['beam_blocked'] if online else None,
+                    'beam_stuck': (online and bool(meta['beam_blocked'])
+                                   and now - meta['beam_since'] > BEAM_STUCK_AFTER_S),
                 })
 
         return {
@@ -404,8 +501,10 @@ class StoneTimerServer:
 
     def handle_trigger(self, device_id: str, timestamp_ns: int):
         """Handle a trigger from a sensor (any thread)."""
+        # hog_close is our own clock; remote sensors may have theirs flagged.
+        suspect = device_id != 'hog_close' and self._clock_ok(device_id) is False
         with self._lock:
-            events = self.core.handle_trigger(device_id, timestamp_ns)
+            events = self.core.handle_trigger(device_id, timestamp_ns, suspect=suspect)
             token = self.core.measurement_token
         if events:
             logger.info(f"Trigger: {device_id}")
@@ -440,24 +539,50 @@ class StoneTimerServer:
         for event in events:
             if event.kind == EventKind.ARMED:
                 logger.info("ARMED")
-                self._cancel_auto_rearm()
+                self._cancel_timer('misfire')
+                self._cancel_timer('auto_rearm')
                 if self.settings.speak_ready:
                     self._speak("ready to go")
             elif event.kind == EventKind.DISARMED:
                 logger.info("DISARMED")
-                self._cancel_auto_rearm()
+                self._cancel_timer('misfire')
+                self._cancel_timer('auto_rearm')
             elif event.kind == EventKind.MEASURING_STARTED:
-                self._schedule_auto_rearm(token)
-            elif event.kind == EventKind.TEE_HOG:
-                logger.info(f"Complete: TEE→HOG={event.value:.1f}ms")
+                # How long the stone gets to reach the near hog line: from the tee
+                # it is a few seconds, from the far hog line most of the sheet.
+                timeout_s = self.misfire_timeout_s if event.direction == FORWARD else self.hog_far_timeout_s
+                if timeout_s > 0:
+                    self._start_timer('misfire', timeout_s, self._misfire_timeout, token)
+                else:
+                    self._cancel_timer('misfire')
+            elif event.kind == EventKind.MEASUREMENT_ABORTED:
+                logger.info("Stone did not reach the near hog line - back to ARMED")
+            elif event.kind in (EventKind.TEE_HOG, EventKind.HOG_HOG, EventKind.HOG_TEE):
+                logger.info(f"{event.kind.value} ({event.direction}): {event.value:.1f}ms")
                 self._history_changed()
-                if self.settings.speak_tee_hog:
+                if self._should_speak(event):
                     self._speak_time(event.value)
-            elif event.kind == EventKind.HOG_HOG:
-                logger.info(f"Updated: HOG→HOG={event.value:.1f}ms")
+                if event.final:
+                    self._run_finished(event.record_id)
+                else:
+                    # First split of the run: now wait for the last sensor. Not
+                    # cancelled by a rearm, since the stone is still on its way.
+                    self._cancel_timer('misfire')
+                    timeout_s = self.hog_far_timeout_s if event.direction == FORWARD else self.hog_tee_timeout_s
+                    self._start_timer(None, timeout_s, self._final_timeout, event.record_id)
+            elif event.kind == EventKind.FINAL_MISSED:
+                logger.info(f"Stone ({event.direction}) did not reach the last sensor")
                 self._history_changed()
-                if self.settings.speak_hog_hog:
-                    self._speak_time(event.value)
+                self._run_finished(event.record_id)
+
+    def _should_speak(self, event: Event) -> bool:
+        settings = self.settings
+        if event.kind == EventKind.TEE_HOG:
+            return settings.speak_tee_hog
+        if event.kind == EventKind.HOG_HOG:
+            # From the far end hog-hog is the first (and main) time of the run.
+            return settings.speak_hog_hog or (not event.final and settings.speak_tee_hog)
+        return False  # hog-tee is shown, not spoken
 
     def get_state(self) -> dict:
         with self._lock:
@@ -467,37 +592,59 @@ class StoneTimerServer:
         with self._lock:
             return self.core.session.to_dict()
 
-    # --- auto-rearm -----------------------------------------------------
+    # --- timers ---------------------------------------------------------
 
-    def _cancel_auto_rearm(self):
-        fut = self._auto_rearm_future
-        self._auto_rearm_future = None
-        if fut is not None and not fut.done():
-            fut.cancel()
+    def _start_timer(self, name: Optional[str], delay_s: float, callback, *args) -> None:
+        """Call callback(*args) on the event loop after delay_s.
 
-    def _schedule_auto_rearm(self, token: int):
-        """Schedule a forced arm back to ARMED if the run is never rearmed."""
-        self._cancel_auto_rearm()
-        settings = self.settings
-        if not settings.auto_rearm_enabled or settings.auto_rearm_after_s <= 0:
+        A named timer replaces any pending timer of the same name and can be
+        cancelled; unnamed ones always fire. Callbacks re-check the state they
+        care about, since anything may have happened in the meantime.
+        """
+        if name is not None:
+            self._cancel_timer(name)
+        if not (self._loop and self._loop.is_running()):
             return
 
-        if self._loop and self._loop.is_running():
-            self._auto_rearm_future = asyncio.run_coroutine_threadsafe(
-                self._auto_rearm_after_delay(token, float(settings.auto_rearm_after_s)),
-                self._loop
-            )
+        async def run():
+            await asyncio.sleep(delay_s)
+            try:
+                callback(*args)
+            except Exception:
+                logger.exception(f"Timer {name or callback.__name__} failed")
 
-    async def _auto_rearm_after_delay(self, token: int, after_s: float):
-        await asyncio.sleep(after_s)
-        # Only act if we are still on the same run: either hung in MEASURING or
-        # COMPLETED without anyone rearming.
+        future = asyncio.run_coroutine_threadsafe(run(), self._loop)
+        if name is not None:
+            self._timers[name] = future
+
+    def _cancel_timer(self, name: str) -> None:
+        future = self._timers.pop(name, None)
+        if future is not None and not future.done():
+            future.cancel()
+
+    def _misfire_timeout(self, token: int) -> None:
         with self._lock:
-            if token != self.core.measurement_token:
+            events = self.core.abort_measurement(token)
+        self._process_events(events, token)
+
+    def _final_timeout(self, record_id: int) -> None:
+        with self._lock:
+            events = self.core.give_up_final(record_id)
+            token = self.core.measurement_token
+        self._process_events(events, token)
+
+    def _run_finished(self, record_id: Optional[int]) -> None:
+        """The stone passed the last sensor, or isn't going to."""
+        settings = self.settings
+        if settings.auto_rearm_enabled:
+            self._start_timer('auto_rearm', float(settings.auto_rearm_after_s), self._auto_rearm, record_id)
+
+    def _auto_rearm(self, record_id: Optional[int]) -> None:
+        # Only if that run is still the one on screen and nobody rearmed meanwhile.
+        with self._lock:
+            if self.core.state != SystemState.COMPLETED or self.core.session.record_id != record_id:
                 return
-            if self.core.state not in (SystemState.MEASURING, SystemState.COMPLETED):
-                return
-        logger.info(f"Auto-rearm timeout: {after_s:.0f}s since first trigger, forcing ARMED")
+        logger.info("Auto-rearm")
         self.arm()
 
     # --- speech ---------------------------------------------------------
@@ -549,12 +696,13 @@ class StoneTimerServer:
             subprocess.Popen([SPEAK_SCRIPT, text], stdout=f, stderr=f, env=env,
                              start_new_session=True)
 
-    def _speak(self, text: str) -> None:
+    def _speak(self, text: str, force: bool = False) -> None:
         """Speak a phrase on the Pi's speaker via Piper, falling back to espeak-ng.
 
         Non-blocking, so UI updates aren't delayed while TTS plays.
+        `force` speaks even when speech is disabled (used by the test button).
         """
-        if not self.settings.speech_enabled or not text:
+        if not text or not (force or self.settings.speech_enabled):
             return
 
         logger.info(f"Speaking: '{text}'")
@@ -578,6 +726,68 @@ class StoneTimerServer:
         if time_ms is None or time_ms <= 0:
             return
         self._speak(spoken_time(time_ms))
+
+    def test_speech(self) -> None:
+        self._speak("testing. 3 point 18", force=True)
+
+    # --- speaker volume -------------------------------------------------
+
+    def _amixer(self, *args: str) -> Optional[str]:
+        """Run amixer against the configured sound card. None if it fails."""
+        server_cfg = self.config.get('server', {}) or {}
+        card = server_cfg.get('alsa_card')
+        if card is None:
+            # e.g. alsa_device: "default:CARD=Headphones"
+            match = re.search(r'CARD=([^,\s]+)', str(server_cfg.get('alsa_device') or ''))
+            card = match.group(1) if match else None
+        cmd = ['amixer', '-M']
+        if card is not None:
+            cmd += ['-c', str(card)]
+        try:
+            result = subprocess.run(cmd + list(args), capture_output=True, text=True,
+                                    timeout=3, env=self._tts_env())
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return result.stdout if result.returncode == 0 else None
+
+    def _find_volume_control(self) -> Optional[str]:
+        """Name of the mixer control to use: server.volume_control, or the first common one."""
+        if self._volume_control is None:
+            configured = (self.config.get('server', {}) or {}).get('volume_control')
+            if configured:
+                self._volume_control = str(configured)
+            else:
+                controls = re.findall(r"Simple mixer control '([^']+)'", self._amixer('scontrols') or '')
+                for name in ('PCM', 'Master', 'Headphone', 'Speaker', 'Digital'):
+                    if name in controls:
+                        self._volume_control = name
+                        break
+        return self._volume_control
+
+    def get_speaker_volume(self) -> Optional[int]:
+        """Current speaker volume in percent, or None if there's no usable mixer."""
+        control = self._find_volume_control()
+        if control is None:
+            return None
+        match = re.search(r'\[(\d+)%\]', self._amixer('sget', control) or '')
+        return int(match.group(1)) if match else None
+
+    def set_speaker_volume(self, volume: int, persist: bool = True) -> Optional[int]:
+        """Set the speaker volume. Returns the resulting volume, None if it failed."""
+        control = self._find_volume_control()
+        if control is None or self._amixer('sset', control, f'{volume}%') is None:
+            return None
+        if persist:
+            with self._lock:
+                self.settings = self.settings.model_copy(update={'speaker_volume': volume})
+            self._save_settings()
+        return self.get_speaker_volume()
+
+    def apply_saved_volume(self) -> None:
+        """Mixer levels can be lost when power is cut; restore the saved one at start."""
+        volume = self.settings.speaker_volume
+        if volume is not None and self.set_speaker_volume(volume, persist=False) is None:
+            logger.warning("Could not restore speaker volume (no usable mixer control)")
 
     # --- settings -------------------------------------------------------
 
@@ -603,12 +813,17 @@ class StoneTimerServer:
         changes = update.model_dump(exclude_none=True)
         with self._lock:
             self.settings = Settings(**{**self.settings.model_dump(), **changes})
-            payload = self.settings.model_dump()
+            self.core.two_way = self.settings.two_way_enabled
+        payload = self._save_settings()
+        logger.info(f"Settings updated: {payload}")
+        return payload
+
+    def _save_settings(self) -> dict:
+        payload = self.settings.model_dump()
         try:
             write_json_atomic(self.settings_path, payload)
         except OSError as e:
             logger.warning(f"Failed to save runtime settings: {e}")
-        logger.info(f"Settings updated: {payload}")
         self._broadcast('settings', payload)
         return payload
 
@@ -648,12 +863,36 @@ class StoneTimerServer:
             deleted = self.core.delete_record(record_id)
         if deleted:
             self._history_changed()
+            self.broadcast_state()  # the deleted run may have been the one on screen
         return deleted
 
     def clear_history(self):
         with self._lock:
             self.core.clear_history()
         self._history_changed()
+        self.broadcast_state()
+
+    def history_csv(self) -> str:
+        """The whole history as CSV, oldest first, times in seconds."""
+        def seconds(ms):
+            return '' if ms is None else f"{ms / 1000:.3f}"
+
+        out = io.StringIO()
+        writer = csv.writer(out)
+        # direction: forward = thrown from the near (tee sensor) end, reverse = from the far end.
+        # reached_last_sensor: far hog line (forward) / tee line (reverse); empty while travelling.
+        writer.writerow(['id', 'timestamp', 'direction', 'tee_hog_s', 'hog_hog_s', 'hog_tee_s', 'total_s',
+                         'reached_last_sensor', 'tee_suspect', 'hog_hog_suspect'])
+        for r in reversed(self.get_history(None)):
+            final_ms = r['hog_to_hog_ms'] if r['direction'] == FORWARD else r['hog_to_tee_ms']
+            writer.writerow([
+                r['id'], r['timestamp'], r['direction'],
+                seconds(r['tee_to_hog_close_ms']), seconds(r['hog_to_hog_ms']),
+                seconds(r['hog_to_tee_ms']), seconds(r['total_ms']),
+                '' if final_ms is None and not r['final_missed'] else int(final_ms is not None),
+                int(r['tee_hog_suspect']), int(r['hog_hog_suspect']),
+            ])
+        return out.getvalue()
 
     # --- WebSocket broadcast ---------------------------------------------
 
@@ -668,6 +907,10 @@ class StoneTimerServer:
 
     def broadcast_state(self):
         self._broadcast('state_update', self.get_state())
+
+    def push_sensors(self):
+        """Push sensor status right away (beam changes shouldn't wait for the next tick)."""
+        self._broadcast('sensors', self.get_sensors_status())
 
     def _broadcast(self, msg_type: str, data) -> None:
         """Send a message to all WebSocket clients (thread-safe)."""
@@ -695,16 +938,23 @@ class StoneTimerServer:
         """Push sensor status to the clients whenever it changes.
 
         Sensors go offline by timing out, so this has to be checked periodically.
+        Also sends a ping every few seconds so clients can tell a dead connection
+        from a quiet one.
         """
         last = None
+        last_ping = 0.0
         while True:
             try:
                 status = self.get_sensors_status()
-                summary = [(s['device_id'], s['status'], s['clock_ok']) for s in status['sensors']]
+                summary = [(s['device_id'], s['status'], s['clock_ok'], s['beam_blocked'], s['beam_stuck'])
+                           for s in status['sensors']]
                 if summary != last:
                     last = summary
                     self._log_clock_warnings(status)
                     await self._send_to_all(json.dumps({'type': 'sensors', 'data': status}))
+                if time.monotonic() - last_ping >= PING_INTERVAL_S:
+                    last_ping = time.monotonic()
+                    await self._send_to_all(json.dumps({'type': 'ping'}))
             except Exception:
                 logger.exception("Sensor watch failed")
             await asyncio.sleep(interval_s)
@@ -716,6 +966,7 @@ def create_app(server: StoneTimerServer) -> FastAPI:
         server._loop = asyncio.get_running_loop()
         server.setup_gpio()
         server.start_udp_listener()
+        server.apply_saved_volume()
         sensor_task = asyncio.create_task(server.watch_sensors())
         # Optional: arm immediately on boot so you don't need to press Rearm the first time.
         if (server.config.get('server', {}) or {}).get('auto_arm_on_start', False):
@@ -754,6 +1005,15 @@ def create_app(server: StoneTimerServer) -> FastAPI:
     async def get_times(limit: int = 50):
         return server.get_history(limit)
 
+    @app.get("/api/times.csv")
+    async def get_times_csv():
+        filename = f"stonetimer-{datetime.now():%Y%m%d-%H%M}.csv"
+        return Response(
+            content=server.history_csv(),
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
     @app.delete("/api/times/{record_id}")
     async def delete_time(record_id: int):
         return {"success": server.delete_record(record_id)}
@@ -775,6 +1035,22 @@ def create_app(server: StoneTimerServer) -> FastAPI:
     @app.post("/api/settings")
     async def update_settings(update: SettingsUpdate):
         return {"success": True, "settings": server.update_settings(update)}
+
+    # Sync handlers: amixer is a blocking subprocess, so run these in the threadpool.
+    @app.get("/api/speaker")
+    def get_speaker():
+        volume = server.get_speaker_volume()
+        return {"available": volume is not None, "volume": volume}
+
+    @app.post("/api/speaker")
+    def set_speaker(update: VolumeUpdate):
+        volume = server.set_speaker_volume(update.volume)
+        return {"success": volume is not None, "available": volume is not None, "volume": volume}
+
+    @app.post("/api/speaker/test")
+    def test_speaker():
+        server.test_speech()
+        return {"success": True}
 
     @app.websocket("/ws")
     async def websocket_endpoint(websocket: WebSocket):

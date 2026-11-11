@@ -107,6 +107,7 @@ def test_partial_settings_update_keeps_other_values(client, server):
     full = {
         'speech_enabled': True, 'speak_ready': False, 'speak_tee_hog': True,
         'speak_hog_hog': True, 'auto_rearm_enabled': True, 'auto_rearm_after_s': 90,
+        'two_way_enabled': True, 'speaker_volume': None,
     }
     assert client.post('/api/settings', json=full).status_code == 200
     assert client.get('/api/settings').json() == full
@@ -160,7 +161,10 @@ def test_history_persists_across_restart(tmp_path):
     run_stone(first, 3.2, start=T0 + 100 * S)
 
     second = StoneTimerServer(config=make_config(), data_dir=tmp_path)
-    assert second.get_history() == first.get_history()
+    # The run that was still waiting for hog_far is closed by the restart
+    expected = first.get_history()
+    expected[0]['final_missed'] = True
+    assert second.get_history() == expected
     assert second.get_history()[1]['hog_to_hog_ms'] == pytest.approx(10000)
 
     run_stone(second, 3.4, start=T0 + 200 * S)
@@ -351,16 +355,348 @@ def test_sensor_status_change_is_pushed(client, server):
         assert data['sensors'][0]['status'] == 'online'
 
 
-# --- auto-rearm ------------------------------------------------------------------
+# --- timers: misfire, far hog timeout, auto-rearm ---------------------------------
 
-def test_auto_rearm_after_timeout(client, server, monkeypatch):
-    server.settings = Settings(auto_rearm_enabled=True, auto_rearm_after_s=1)
-    real_sleep = main.asyncio.sleep
-    monkeypatch.setattr(main.asyncio, 'sleep', lambda s: real_sleep(min(s, 0.05)))
-
-    run_stone(server)
-    assert server.state.value == 'completed'
-    deadline = time.time() + 2
-    while time.time() < deadline and server.state.value != 'armed':
+def wait_for(predicate, timeout_s=2.0):
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if predicate():
+            return True
         time.sleep(0.01)
+    return predicate()
+
+
+def test_misfire_returns_to_armed(client, server):
+    server.misfire_timeout_s = 0.05
+    server.arm()
+    server.handle_trigger('tee', T0)
+    assert server.state.value == 'measuring'
+    assert wait_for(lambda: server.state.value == 'armed')
+    assert server.get_history() == []
+
+
+def test_misfire_timer_does_not_abort_a_real_run(client, server):
+    server.misfire_timeout_s = 0.1
+    run_stone(server)
+    time.sleep(0.25)
+    assert server.state.value == 'completed'
+
+
+def test_far_hog_timeout_marks_record(client, server):
+    server.hog_far_timeout_s = 0.05
+    run_stone(server)
+    assert server.get_history()[0]['final_missed'] is False
+    assert wait_for(lambda: server.get_history()[0]['final_missed'])
+    assert server.state.value == 'completed'  # auto-rearm is off
+
+
+def test_far_hog_timeout_survives_manual_rearm(client, server):
+    server.hog_far_timeout_s = 0.1
+    run_stone(server)
+    server.arm()
+    assert wait_for(lambda: server.get_history()[0]['final_missed'])
     assert server.state.value == 'armed'
+
+
+def test_auto_rearm_after_far_hog(client, server):
+    server.settings = Settings(auto_rearm_enabled=True, auto_rearm_after_s=0)
+    run_stone(server)
+    time.sleep(0.15)
+    assert server.state.value == 'completed'  # still waiting for the far hog
+    server.handle_trigger('hog_far', T0 + 13 * S)
+    assert wait_for(lambda: server.state.value == 'armed')
+    # the time stays available for display
+    assert server.get_state()['previous']['hog_to_hog_ms'] == pytest.approx(10000)
+
+
+def test_auto_rearm_when_stone_stops_short(client, server):
+    server.settings = Settings(auto_rearm_enabled=True, auto_rearm_after_s=0)
+    server.hog_far_timeout_s = 0.05
+    run_stone(server)
+    assert wait_for(lambda: server.state.value == 'armed')
+    assert server.get_history()[0]['final_missed'] is True
+
+
+def test_no_auto_rearm_when_disabled(client, server):
+    run_stone(server, 3.0, 10.0)
+    time.sleep(0.15)
+    assert server.state.value == 'completed'
+
+
+# --- stones from the far end --------------------------------------------------------
+
+def run_reverse_stone(server, hog_hog_s=10.0, hog_tee_s=None, start=T0):
+    server.core.two_way = True
+    server.arm()
+    server.handle_trigger('hog_far', start)
+    server.handle_trigger('hog_close', start + int(hog_hog_s * S))
+    if hog_tee_s is not None:
+        server.handle_trigger('tee', start + int((hog_hog_s + hog_tee_s) * S))
+
+
+def test_reverse_run_shows_up_in_api(client, server):
+    run_reverse_stone(server, 10.0, 4.0)
+    record = client.get('/api/times').json()[0]
+    assert record['direction'] == 'reverse'
+    assert record['tee_to_hog_close_ms'] is None
+    assert record['hog_to_hog_ms'] == pytest.approx(10000)
+    assert record['hog_to_tee_ms'] == pytest.approx(4000)
+    session = client.get('/api/status').json()['session']
+    assert session['direction'] == 'reverse'
+    assert session['hog_to_tee_ms'] == pytest.approx(4000)
+    assert 'reverse,,10.000,4.000,14.000,1' in client.get('/api/times.csv').text
+
+
+def test_two_way_is_off_until_enabled(client, server):
+    server.arm()
+    server.handle_trigger('hog_far', T0)
+    assert server.state.value == 'armed'
+    assert client.post('/api/settings', json={'two_way_enabled': True}).status_code == 200
+    server.handle_trigger('hog_far', T0 + S)
+    assert server.state.value == 'measuring'
+
+
+def test_two_way_setting_survives_restart(tmp_path):
+    first = StoneTimerServer(config=make_config(), data_dir=tmp_path)
+    assert first.core.two_way is False
+    first.update_settings(main.SettingsUpdate(two_way_enabled=True))
+    second = StoneTimerServer(config=make_config(), data_dir=tmp_path)
+    assert second.core.two_way is True
+
+
+def test_reverse_run_is_not_aborted_by_the_short_misfire_timeout(client, server):
+    server.misfire_timeout_s = 0.05   # tee → near hog
+    server.hog_far_timeout_s = 0.6    # far hog → near hog
+    server.core.two_way = True
+    server.arm()
+    server.handle_trigger('hog_far', T0)
+    time.sleep(0.25)
+    assert server.state.value == 'measuring'
+    assert wait_for(lambda: server.state.value == 'armed')
+
+
+def test_reverse_stone_stopping_short_of_tee_line(client, server):
+    server.settings = Settings(auto_rearm_enabled=True, auto_rearm_after_s=0)
+    server.hog_tee_timeout_s = 0.05
+    run_reverse_stone(server, 11.0)
+    assert wait_for(lambda: server.state.value == 'armed')
+    assert server.get_history()[0]['final_missed'] is True
+
+
+def spoken_for(server, monkeypatch, settings, run):
+    spoken = []
+    monkeypatch.setattr(main.os.path, 'exists', lambda path: False)
+    monkeypatch.setattr(main.subprocess, 'Popen', lambda cmd, **kwargs: spoken.append(cmd[-1]))
+    server.settings = settings
+    run(server)
+    return [text for text in spoken if text != 'ready to go']
+
+
+def test_speech_for_forward_run(server, monkeypatch):
+    settings = Settings(speech_enabled=True, speak_tee_hog=True, speak_hog_hog=False)
+    assert spoken_for(server, monkeypatch, settings, lambda s: run_stone(s, 3.0, 10.0)) == ['3 point 00']
+
+
+def test_speech_for_reverse_run_announces_hog_hog_as_the_main_time(server, monkeypatch):
+    settings = Settings(speech_enabled=True, speak_tee_hog=True, speak_hog_hog=False)
+    assert spoken_for(server, monkeypatch, settings,
+                      lambda s: run_reverse_stone(s, 10.5, 4.0)) == ['10 point 50']
+
+
+# --- suspect records ----------------------------------------------------------------
+
+def test_run_with_skewed_tee_clock_is_marked(server):
+    heartbeat(server, 'tee', offset_ms=300)
+    run_stone(server, 3.0, 10.0)
+    record = server.get_history()[0]
+    assert record['tee_hog_suspect'] is True
+    assert record['hog_hog_suspect'] is False
+
+
+def test_run_with_good_clocks_is_not_marked(server):
+    heartbeat(server, 'tee', offset_ms=0)
+    heartbeat(server, 'hog_far', offset_ms=0)
+    run_stone(server, 3.0, 10.0)
+    record = server.get_history()[0]
+    assert record['tee_hog_suspect'] is False
+    assert record['hog_hog_suspect'] is False
+
+
+# --- beam state -----------------------------------------------------------------------
+
+def test_beam_state_follows_messages(server):
+    now = time.time_ns()
+    assert sensor(server, 'tee')['beam_blocked'] is None
+    server._handle_datagram(
+        datagram(type='heartbeat', device_id='tee', timestamp_ns=now, beam_blocked=False), ADDR, now)
+    assert sensor(server, 'tee')['beam_blocked'] is False
+    server._handle_datagram(datagram(type='trigger', device_id='tee', timestamp_ns=now), ADDR, now)
+    assert sensor(server, 'tee')['beam_blocked'] is True
+    assert sensor(server, 'tee')['beam_stuck'] is False
+    server._handle_datagram(
+        datagram(type='beam', device_id='tee', blocked=False, timestamp_ns=now), ADDR, now)
+    assert sensor(server, 'tee')['beam_blocked'] is False
+
+
+def beam_heartbeat(server, device_id='tee', blocked=False):
+    now = time.time_ns()
+    server._handle_datagram(
+        datagram(type='heartbeat', device_id=device_id, timestamp_ns=now, beam_blocked=blocked), ADDR, now)
+
+
+def test_trigger_from_sensor_without_beam_reports_is_not_shown_as_blocked(server):
+    # Older sensor software and the simulator never say when the beam is restored
+    heartbeat(server, 'tee', offset_ms=0)
+    now = time.time_ns()
+    server._handle_datagram(datagram(type='trigger', device_id='tee', timestamp_ns=now), ADDR, now)
+    assert sensor(server, 'tee')['beam_blocked'] is None
+
+
+def test_beam_blocked_for_a_while_is_stuck(server):
+    beam_heartbeat(server)
+    now = time.time_ns()
+    server._handle_datagram(datagram(type='trigger', device_id='tee', timestamp_ns=now), ADDR, now)
+    server.sensor_last_seen['tee']['beam_since'] -= main.BEAM_STUCK_AFTER_S + 1
+    assert sensor(server, 'tee')['beam_stuck'] is True
+
+
+def test_heartbeat_without_beam_state_is_unknown(server):
+    heartbeat(server, 'tee', offset_ms=0)  # older sensor software
+    assert sensor(server, 'tee')['beam_blocked'] is None
+    assert sensor(server, 'tee')['beam_stuck'] is False
+
+
+def test_local_beam_state(server):
+    assert sensor(server, 'hog_close')['beam_blocked'] is None
+    server._set_local_beam(True)
+    assert sensor(server, 'hog_close')['beam_blocked'] is True
+    server.local_beam['since'] -= main.BEAM_STUCK_AFTER_S + 1
+    assert sensor(server, 'hog_close')['beam_stuck'] is True
+    server._set_local_beam(False)
+    assert sensor(server, 'hog_close')['beam_stuck'] is False
+
+
+def test_beam_change_is_pushed_immediately(client, server):
+    with client.websocket_connect('/ws') as ws:
+        for _ in range(4):
+            ws.receive_json()
+        beam_heartbeat(server)
+        now = time.time_ns()
+        server._handle_datagram(datagram(type='trigger', device_id='tee', timestamp_ns=now), ADDR, now)
+        data = receive_until(ws, 'sensors', lambda d: d['sensors'][0]['beam_blocked'] is True)
+        assert data['sensors'][0]['device_id'] == 'tee'
+
+
+# --- CSV export, deleting records ------------------------------------------------------
+
+def test_csv_export(client, server):
+    server.hog_far_timeout_s = 0.05
+    run_stone(server, 3.0, 10.0, start=T0)
+    run_stone(server, 3.25, start=T0 + 100 * S)
+    assert wait_for(lambda: server.get_history()[0]['final_missed'])
+
+    response = client.get('/api/times.csv')
+    assert response.headers['content-type'].startswith('text/csv')
+    assert 'attachment' in response.headers['content-disposition']
+    rows = [line.split(',') for line in response.text.strip().splitlines()]
+    assert rows[0][:8] == ['id', 'timestamp', 'direction', 'tee_hog_s', 'hog_hog_s', 'hog_tee_s',
+                           'total_s', 'reached_last_sensor']
+    # oldest first
+    assert rows[1][0] == '1' and rows[1][2:8] == ['forward', '3.000', '10.000', '', '13.000', '1']
+    assert rows[2][0] == '2' and rows[2][2:8] == ['forward', '3.250', '', '', '', '0']
+
+
+def test_deleting_the_record_on_screen_updates_state(client, server):
+    run_stone(server)
+    server.arm()
+    record_id = server.get_history()[0]['id']
+    assert server.get_state()['previous'] is not None
+    assert client.delete(f'/api/times/{record_id}').json() == {'success': True}
+    assert server.get_state()['previous'] is None
+
+
+# --- speaker volume and test ------------------------------------------------------------
+
+class FakeMixer:
+    """Stands in for amixer so tests never touch a real sound card."""
+
+    def __init__(self, controls=('PCM',), volume=40):
+        self.controls = controls
+        self.volume = volume
+        self.calls = []
+
+    def run(self, cmd, **kwargs):
+        self.calls.append(cmd)
+        assert cmd[0] == 'amixer'
+        out, code = '', 0
+        if 'scontrols' in cmd:
+            out = ''.join(f"Simple mixer control '{c}',0\n" for c in self.controls)
+        elif 'sset' in cmd:
+            self.volume = int(cmd[-1].rstrip('%'))
+        elif 'sget' not in cmd:
+            code = 1
+        if 'sget' in cmd or 'sset' in cmd:
+            out = f"  Mono: Playback -2000 [{self.volume}%] [-20.00dB] [on]\n"
+        return main.subprocess.CompletedProcess(cmd, code, stdout=out, stderr='')
+
+
+def test_speaker_volume_get_and_set(client, server, monkeypatch):
+    mixer = FakeMixer()
+    monkeypatch.setattr(main.subprocess, 'run', mixer.run)
+    assert client.get('/api/speaker').json() == {'available': True, 'volume': 40}
+    assert client.post('/api/speaker', json={'volume': 75}).json() == {
+        'success': True, 'available': True, 'volume': 75}
+    assert mixer.volume == 75
+    assert server.settings.speaker_volume == 75
+    assert client.post('/api/speaker', json={'volume': 150}).status_code == 422
+
+
+def test_speaker_uses_card_from_alsa_device(tmp_path, monkeypatch):
+    mixer = FakeMixer()
+    monkeypatch.setattr(main.subprocess, 'run', mixer.run)
+    server = StoneTimerServer(config=make_config(alsa_device='default:CARD=Headphones'), data_dir=tmp_path)
+    assert server.get_speaker_volume() == 40
+    assert all(cmd[:4] == ['amixer', '-M', '-c', 'Headphones'] for cmd in mixer.calls)
+
+
+def test_speaker_unavailable_without_mixer(client, monkeypatch):
+    def no_amixer(cmd, **kwargs):
+        raise FileNotFoundError('amixer')
+    monkeypatch.setattr(main.subprocess, 'run', no_amixer)
+    assert client.get('/api/speaker').json() == {'available': False, 'volume': None}
+    assert client.post('/api/speaker', json={'volume': 50}).json()['success'] is False
+
+
+def test_saved_volume_is_applied_at_start(tmp_path, monkeypatch):
+    mixer = FakeMixer()
+    monkeypatch.setattr(main.subprocess, 'run', mixer.run)
+    first = StoneTimerServer(config=make_config(), data_dir=tmp_path)
+    first.set_speaker_volume(60)
+    mixer.volume = 10  # e.g. lost when power was cut
+    second = StoneTimerServer(config=make_config(), data_dir=tmp_path)
+    with TestClient(create_app(second)):
+        pass
+    assert mixer.volume == 60
+
+
+def test_speech_test_speaks_even_when_disabled(client, server, monkeypatch):
+    spoken = []
+    monkeypatch.setattr(main.os.path, 'exists', lambda path: False)  # no Piper: espeak fallback
+    monkeypatch.setattr(main.subprocess, 'Popen', lambda cmd, **kwargs: spoken.append(cmd))
+    assert server.settings.speech_enabled is False
+    server.arm()
+    assert spoken == []
+    assert client.post('/api/speaker/test').json() == {'success': True}
+    assert len(spoken) == 1 and 'testing' in spoken[0][-1]
+
+
+def test_websocket_ping(client, server, monkeypatch):
+    monkeypatch.setattr(main, 'PING_INTERVAL_S', 0.0)
+    with client.websocket_connect('/ws') as ws:
+        for _ in range(4):
+            ws.receive_json()
+        for _ in range(20):
+            if ws.receive_json()['type'] == 'ping':
+                break
+        else:
+            raise AssertionError('no ping')

@@ -11,7 +11,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) var dismiss
 
     @State private var draft: ServerSettings = .defaultSettings
-    @State private var autoRearmMinutes: Double = 2
+    @State private var autoRearmSeconds: Double = 3
     // Stored on this iPhone only; does not touch the server's speaker setting.
     @AppStorage(SpeechManager.enabledKey) private var phoneSpeechEnabled = false
 
@@ -74,15 +74,15 @@ struct SettingsView: View {
                 // MARK: Auto-rearm
                 Section {
                     Toggle(isOn: $draft.auto_rearm_enabled) {
-                        Label("Auto-rearm if stuck", systemImage: "arrow.counterclockwise.circle")
+                        Label("Rearm after each stone", systemImage: "arrow.counterclockwise.circle")
                     }
 
                     if draft.auto_rearm_enabled {
                         HStack {
-                            Text("After (minutes)")
+                            Text("Delay (seconds)")
                                 .padding(.leading, 8)
                             Spacer()
-                            TextField("2", value: $autoRearmMinutes, format: .number)
+                            TextField("3", value: $autoRearmSeconds, format: .number)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 60)
@@ -92,7 +92,7 @@ struct SettingsView: View {
                     Text("Auto-rearm")
                 } footer: {
                     if draft.auto_rearm_enabled {
-                        Text("If no completion is detected after \(autoRearmMinutes, format: .number) min, RockTimer returns to Armed automatically.")
+                        Text("Rearms \(autoRearmSeconds, format: .number) s after the stone passes the far hog line, or after the timer stops waiting for it.")
                     }
                 }
             }
@@ -104,7 +104,7 @@ struct SettingsView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        draft.autoRearmMinutes = autoRearmMinutes
+                        draft.auto_rearm_after_s = autoRearmSeconds
                         Task {
                             await client.saveSettings(draft)
                             dismiss()
@@ -115,11 +115,11 @@ struct SettingsView: View {
             .task {
                 await client.fetchSettings()
                 draft = state.settings
-                autoRearmMinutes = state.settings.autoRearmMinutes
+                autoRearmSeconds = state.settings.auto_rearm_after_s
             }
             .onChange(of: state.settings) { _, new in
                 draft = new
-                autoRearmMinutes = new.autoRearmMinutes
+                autoRearmSeconds = new.auto_rearm_after_s
             }
         }
     }

@@ -102,7 +102,7 @@ public struct ServerSettings: Codable, Sendable, Equatable {
             speak_tee_hog: false,
             speak_hog_hog: false,
             auto_rearm_enabled: false,
-            auto_rearm_after_s: 120
+            auto_rearm_after_s: 3
         )
     }
 

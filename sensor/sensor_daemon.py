@@ -51,6 +51,7 @@ class SensorDaemon:
       single datagram can get lost on Wi-Fi (the server drops duplicates)
     - Send periodic heartbeats so the server can show liveness and check
       that this unit's clock is in sync
+    - Report beam state (blocked/clear) for the alignment screen
     
     The sensor runs continuously and sends triggers regardless of server state.
     The server decides whether to act on incoming triggers based on its state.
@@ -109,6 +110,7 @@ class SensorDaemon:
                 bounce_time=debounce_s
             )
             self.sensor_button.when_pressed = self._sensor_triggered
+            self.sensor_button.when_released = self._beam_restored
             
             logger.info(f"GPIO {pin} configured with debounce {debounce_s*1000:.0f}ms")
             
@@ -134,6 +136,28 @@ class SensorDaemon:
         self._send(data)
         if self.trigger_repeats > 1:
             self._resend_queue.put(data)
+
+    def _beam_restored(self):
+        """Callback when the beam hits the sensor again.
+
+        Not used for timing; lets the server show live beam state, which is what
+        you look at when aligning a laser.
+        """
+        payload = {
+            'type': 'beam',
+            'device_id': self.device_id,
+            'blocked': False,
+            'timestamp_ns': time.time_ns()
+        }
+        self._send(json.dumps(payload).encode('utf-8'))
+
+    def _beam_blocked(self) -> Optional[bool]:
+        if self.sensor_button is None:
+            return None
+        try:
+            return bool(self.sensor_button.is_pressed)
+        except Exception:
+            return None
 
     def _send(self, data: bytes) -> None:
         try:
@@ -166,13 +190,11 @@ class SensorDaemon:
                 payload = {
                     'type': 'heartbeat',
                     'device_id': self.device_id,
-                    'timestamp_ns': time.time_ns()
+                    'timestamp_ns': time.time_ns(),
+                    # Current beam state, in case a 'beam'/'trigger' message was lost
+                    'beam_blocked': self._beam_blocked()
                 }
-                try:
-                    data = json.dumps(payload).encode('utf-8')
-                    self.udp_socket.sendto(data, self.server_address)
-                except Exception as e:
-                    logger.error(f"Could not send heartbeat UDP: {e}")
+                self._send(json.dumps(payload).encode('utf-8'))
                 next_send = now + self.heartbeat_interval_s
             time.sleep(0.2)
     

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="sv" translate="no">
+<html lang="en" translate="no">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
@@ -87,24 +87,56 @@
 
         .logo-text { font-weight: 700; }
 
-        .status-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            background: #4b4b52;
+        /* System state, readable from across the sheet */
+        .state-pill {
+            flex: 1;
+            min-width: 0;
+            padding: 6px 10px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            background: #2c2c31;
+            color: #cfcfd6;
         }
-        .status-dot.armed { background: #34c759; animation: pulse 1.5s infinite; }
-        .status-dot.measuring { background: #007aff; animation: pulse 0.5s infinite; }
-        .status-dot.completed { background: #34c759; }
+        .state-pill.armed { background: #34c759; color: #000; }
+        .state-pill.measuring { background: #0a84ff; color: #fff; animation: pulse 0.8s infinite; }
+        .state-pill.completed { background: #3a3a40; color: #f2f2f2; }
+        .state-pill.offline { background: #ff3b30; color: #fff; }
 
         @keyframes pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.6; transform: scale(1.1); }
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
         }
+
+        /* Problems, in words */
+        .alerts {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .alerts:not(:empty) { margin-bottom: 10px; }
+        .alert {
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            background: #ff9500;
+            color: #000;
+        }
+        .alert.error { background: #ff3b30; color: #fff; }
+
+        /* No live connection: what's on screen may be stale */
+        body.disconnected .time-cards,
+        body.disconnected .history-section { opacity: 0.35; }
 
         /* Sensor liveness dots (tee / hog_far) */
         .sensor-dots {
-            margin-left: auto;
             display: flex;
             gap: 8px;
             align-items: center;
@@ -177,6 +209,16 @@
         }
 
         .time-value.waiting { opacity: 0.4; }
+        /* Waiting for the stone to reach the far hog line */
+        .time-value.pending { animation: pulse 1.2s infinite; }
+        /* Showing the previous stone's time while armed for the next one */
+        .time-card.previous { opacity: 0.55; }
+
+        .time-flag {
+            font-size: 0.85rem;
+            font-weight: 600;
+            min-height: 1.1em;
+        }
 
         .main-row.expanded .time-value {
             font-size: 7rem;
@@ -427,6 +469,37 @@
             font-family: 'SF Mono', 'Menlo', monospace;
         }
 
+        /* The Hog-Tee column only exists for stones timed from the far end */
+        .history-table:not(.has-reverse) .hog-tee-col { display: none; }
+
+        .history-table .suspect {
+            color: #ff9500;
+            font-size: 0.9rem;
+            margin-left: 4px;
+        }
+
+        .history-table .muted { color: #6e6e76; font-weight: 500; }
+
+        .history-table .delete-col {
+            width: 44px;
+            text-align: right;
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+
+        .btn-delete {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 8px;
+            background: none;
+            color: #6e6e76;
+            font-size: 1.2rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .btn-delete:hover, .btn-delete:active { color: #ff3b30; background: #121215; }
+
         .empty-history {
             text-align: center;
             padding: 20px;
@@ -468,7 +541,9 @@
             border-radius: 16px;
             padding: 20px;
             width: 90%;
-            max-width: 320px;
+            max-width: 340px;
+            max-height: 94vh;
+            overflow-y: auto;
             box-shadow: 0 10px 40px rgba(0,0,0,0.2);
         }
 
@@ -545,6 +620,57 @@
         }
         .btn-secondary:active { transform: scale(0.98); }
 
+        a.btn-secondary {
+            display: block;
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .setting-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+            font-size: 0.95rem;
+        }
+        .setting-row input[type="range"] { flex: 1; min-width: 0; accent-color: #ff5fa2; }
+        #speaker-volume-value { flex-shrink: 0; min-width: 3em; text-align: right; }
+        .setting-row input[type="number"] {
+            margin-left: auto;
+            width: 80px;
+            padding: 8px;
+            border: 1px solid #2c2c31;
+            border-radius: 10px;
+            background: #0c0e13;
+            color: #f2f2f2;
+            font-family: inherit;
+            font-size: 0.95rem;
+        }
+
+        /* Sensor alignment */
+        .align-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #1c1c1f;
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+        .align-row:last-of-type { border-bottom: none; }
+        .align-state {
+            margin-left: auto;
+            min-width: 130px;
+            padding: 8px 12px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 700;
+            background: #2c2c31;
+            color: #cfcfd6;
+        }
+        .align-state.clear { background: #34c759; color: #000; }
+        .align-state.blocked { background: #ff3b30; color: #fff; }
+
         .setting-note {
             color: #a1a1aa;
             font-size: 0.85rem;
@@ -564,11 +690,11 @@
                 <span class="logo-icon" aria-hidden="true"></span>
                 <span class="logo-text">Stone Timer</span>
             </div>
+            <div class="state-pill" id="state-pill">CONNECTING</div>
             <div class="sensor-dots" title="Sensor status">
                 <div class="sensor-dot" id="sensor-tee" title="Tee"></div>
                 <div class="sensor-dot" id="sensor-hog_far" title="Hog far"></div>
             </div>
-            <div class="status-dot" id="status-dot" title="Status"></div>
             <button class="btn-settings" onclick="openSettings()" title="Settings">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="3"></circle>
@@ -577,15 +703,19 @@
             </button>
         </header>
 
+        <div class="alerts" id="alerts"></div>
+
         <div class="main-row">
             <div class="time-cards">
-                <div class="time-card tee-hog">
-                    <div class="time-label">Tee-Hog</div>
+                <div class="time-card tee-hog" id="card-tee-hog">
+                    <div class="time-label" id="label-tee-hog">Tee-Hog</div>
                     <div class="time-value waiting" id="value-tee-hog">--</div>
+                    <div class="time-flag" id="flag-tee-hog"></div>
                 </div>
-                <div class="time-card hog-hog">
+                <div class="time-card hog-hog" id="card-hog-hog">
                     <div class="time-label">Hog-Hog</div>
                     <div class="time-value waiting" id="value-hog-hog">--</div>
+                    <div class="time-flag" id="flag-hog-hog"></div>
                 </div>
             </div>
             <button class="btn-rearm" id="btn-rearm" onclick="armSystem()">
@@ -624,16 +754,18 @@
 
         <div class="history-section" id="history-section">
             <div class="history-wrapper">
-                <table class="history-table">
+                <table class="history-table" id="history-table">
                     <thead>
                         <tr>
                             <th>Time</th>
                             <th>Tee-Hog</th>
                             <th>Hog-Hog</th>
+                            <th class="hog-tee-col">Hog-Tee</th>
+                            <th></th>
                         </tr>
                     </thead>
                     <tbody id="history-body">
-                        <tr><td colspan="3" class="empty-history">No measurements yet</td></tr>
+                        <tr><td colspan="5" class="empty-history">No measurements yet</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -647,12 +779,22 @@
                 ⚙️ Settings
                 <button class="modal-close" onclick="closeSettings()">&times;</button>
             </h2>
-            
+
             <div class="setting-group">
                 <label>
                     <input type="checkbox" id="speech-enabled">
                     Voice on the timer's speaker
                 </label>
+                <div class="setting-subgroup" id="speaker-options">
+                    <div class="setting-row" id="speaker-volume-row" style="display: none;">
+                        <span>Volume</span>
+                        <input type="range" id="speaker-volume" min="0" max="100" step="5">
+                        <span id="speaker-volume-value"></span>
+                    </div>
+                    <button class="btn-secondary" id="btn-test-speaker" type="button" onclick="testSpeaker()">
+                        Test voice on speaker
+                    </button>
+                </div>
                 <label>
                     <input type="checkbox" id="browser-speech-enabled">
                     Voice on this device
@@ -685,34 +827,75 @@
             <div class="setting-group">
                 <label>
                     <input type="checkbox" id="auto-rearm-enabled">
-                    Auto-arm if stuck measuring
+                    Rearm automatically after each stone
                 </label>
                 <div class="setting-subgroup" id="auto-rearm-options">
-                    <label style="cursor: default;">
-                        After (minutes):
-                        <input type="number" id="auto-rearm-minutes" min="0" max="30" step="0.5" value="2" style="margin-left: auto; width: 90px; padding: 8px; border: 1px solid #e5e5e7; border-radius: 10px;">
-                    </label>
+                    <div class="setting-row">
+                        <span>Delay (seconds)</span>
+                        <input type="number" id="auto-rearm-seconds" min="0" max="1800" step="1" value="3">
+                    </div>
                     <div class="setting-note">
-                        Starts counting from the first sensor trigger (ARMED → MEASURING). If the run never completes, Stone Timer returns to ARMED automatically.
+                        Counts from when the stone passes the far hog line, or from when Stone Timer stops waiting for it. The last time stays on screen until the next stone.
                     </div>
                 </div>
             </div>
-            
+
+            <div class="setting-group">
+                <label>
+                    <input type="checkbox" id="two-way-enabled">
+                    Time stones from the far end too
+                </label>
+                <div class="setting-subgroup">
+                    <div class="setting-note">
+                        Stones thrown towards the timer give a Hog-Hog and a Hog-Tee time. There is no Tee-Hog split from that end, since it has no tee line sensor.
+                    </div>
+                </div>
+            </div>
+
             <button class="btn-save" onclick="saveSettings()">Save</button>
+
+            <div class="setting-group" style="margin-top: 16px; margin-bottom: 0;">
+                <button class="btn-secondary" type="button" onclick="openAlignment()">Sensor alignment</button>
+                <a class="btn-secondary" href="/api/times.csv" download>Download history (CSV)</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sensor alignment -->
+    <div class="modal-overlay" id="alignment-modal" onclick="closeAlignment(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>
+                Sensor alignment
+                <button class="modal-close" onclick="closeAlignment()">&times;</button>
+            </h2>
+            <div id="alignment-rows"></div>
+            <div class="setting-note">
+                Shows live whether each laser hits its sensor. Timing is paused while this screen is open.
+            </div>
+            <button class="btn-save" style="margin-top: 16px;" onclick="closeAlignment()">Done</button>
         </div>
     </div>
 
     <script>
         let ws = null;
-        let currentState = 'idle';
+        let connected = false;
+        let everConnected = false;
+        let lastMessageAt = 0;
+        let currentState = null;      // null until the server has told us
+        let lastStateData = null;
+        let lastSensors = null;
         let historyVisible = true;
-        let lastSeen = {
-            state: null,
-            tee_to_hog_close_ms: null,
-            hog_to_hog_ms: null
+
+        // If nothing arrives for this long the connection is dead, whatever the socket says.
+        // The server sends a ping every 5 s.
+        const STALE_AFTER_MS = 15000;
+
+        const STATE_LABELS = {
+            idle: 'PAUSED',
+            armed: 'READY',
+            measuring: 'MEASURING',
+            completed: 'DONE'
         };
-        // Don't announce whatever is on screen when the page loads.
-        let firstStateSeen = false;
 
         // Server settings (shared by everyone), kept current over the WebSocket.
         let serverSettings = {
@@ -721,7 +904,8 @@
             speak_tee_hog: true,
             speak_hog_hog: false,
             auto_rearm_enabled: false,
-            auto_rearm_after_s: 120
+            auto_rearm_after_s: 3,
+            two_way_enabled: false
         };
 
         // Voice in this browser is a per-device choice, so it lives in localStorage
@@ -734,7 +918,13 @@
             try { window.localStorage.setItem(BROWSER_SPEECH_KEY, enabled ? '1' : '0'); } catch (_) {}
         }
 
-        // Browser speech (phone headphones use-case)
+        function escapeHtml(text) {
+            return String(text).replace(/[&<>"']/g, c => (
+                { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // --- Browser speech (phone headphones use-case) ---
+
         let speechQueue = Promise.resolve();
         function speechSupported() {
             return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
@@ -750,13 +940,9 @@
             return enUS || en || null;
         }
 
-        function shouldSpeakEnabled() {
-            return browserSpeechEnabled();
-        }
-
         function say(text, { interrupt = false } = {}) {
             if (!speechSupported()) return;
-            if (!shouldSpeakEnabled()) return;
+            if (!browserSpeechEnabled()) return;
             if (!text || !String(text).trim()) return;
 
             if (interrupt) {
@@ -793,7 +979,7 @@
         // On iOS Safari, speech often requires a user gesture. This tries to "unlock" audio.
         function unlockSpeech({ announce = false } = {}) {
             if (!speechSupported()) return;
-            if (!shouldSpeakEnabled()) return;
+            if (!browserSpeechEnabled()) return;
 
             if (announce) {
                 say('Voice activated.', { interrupt: true });
@@ -811,7 +997,7 @@
             } catch (_) {}
         }
 
-        // Match base unit phrasing from server/main.py (_speak_time):
+        // Match base unit phrasing from server/main.py (spoken_time):
         // "3.10" -> "3 point 10", "3.06" -> "3 point oh 6", "3.00" -> "3 point 00"
         function formatSecondsLikeBase(seconds) {
             const s = Number(seconds);
@@ -827,110 +1013,182 @@
             return `${whole} point ${decSpoken}`;
         }
 
+        // Each time is announced once. Runs are identified by when they started, so a
+        // far-hog time that arrives after a rearm (it then belongs to `previous`) still
+        // gets spoken, and nothing is repeated on reconnect.
+        const announcedTee = new Set();
+        const announcedHog = new Set();
+
+        function announce(data, prevState) {
+            // Whatever is already there when the page loads is old news.
+            const initial = prevState === null;
+
+            if (!initial && data.state === 'armed' && prevState !== 'armed' && serverSettings.speak_ready) {
+                say('ready to go', { interrupt: true });
+            }
+
+            for (const run of [data.previous, data.session]) {
+                if (!run || !run.started_at) continue;
+                const key = run.started_at;
+                if (run.tee_to_hog_close_ms > 0 && !announcedTee.has(key)) {
+                    announcedTee.add(key);
+                    if (!initial && serverSettings.speak_tee_hog) {
+                        say(formatSecondsLikeBase(run.tee_to_hog_close_ms / 1000));
+                    }
+                }
+                if (run.hog_to_hog_ms > 0 && !announcedHog.has(key)) {
+                    announcedHog.add(key);
+                    // From the far end hog-hog is the first (and main) time of the run.
+                    const wanted = serverSettings.speak_hog_hog ||
+                        (run.direction === 'reverse' && serverSettings.speak_tee_hog);
+                    if (!initial && wanted) {
+                        say(formatSecondsLikeBase(run.hog_to_hog_ms / 1000));
+                    }
+                }
+            }
+        }
+
+        // --- Connection ---
+
+        function setConnected(value) {
+            if (connected === value) return;
+            connected = value;
+            if (value) everConnected = true;
+            document.body.classList.toggle('disconnected', !connected);
+            renderStatePill();
+            renderAlerts();
+        }
+
         function connectWebSocket() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
-            ws.onopen = () => console.log('WebSocket connected');
-            ws.onmessage = (event) => {
+            const socket = new WebSocket(`${protocol}//${window.location.host}/ws`);
+            ws = socket;
+            socket.onopen = () => {
+                console.log('WebSocket connected');
+                lastMessageAt = Date.now();
+                setConnected(true);
+            };
+            socket.onmessage = (event) => {
+                lastMessageAt = Date.now();
+                setConnected(true);
                 const message = JSON.parse(event.data);
                 if (message.type === 'state_update') updateState(message.data);
                 else if (message.type === 'history') renderHistory(message.data);
                 else if (message.type === 'sensors') updateSensors(message.data);
                 else if (message.type === 'settings') applySettings(message.data);
             };
-            ws.onclose = () => {
+            socket.onclose = () => {
+                if (ws !== socket) return;  // already replaced
                 console.log('WebSocket closed, reconnecting...');
+                setConnected(false);
                 setTimeout(connectWebSocket, 2000);
             };
+        }
+
+        // A dropped Wi-Fi link doesn't close the socket by itself; notice the silence.
+        function checkConnection() {
+            if (connected && Date.now() - lastMessageAt > STALE_AFTER_MS) {
+                setConnected(false);
+                // Don't wait for the old socket to notice; closing a dead link can take a long time.
+                const old = ws;
+                ws = null;
+                try { old.close(); } catch (_) {}
+                connectWebSocket();
+            }
+        }
+
+        // --- State and times ---
+
+        function renderStatePill() {
+            const pill = document.getElementById('state-pill');
+            if (!connected) {
+                pill.className = 'state-pill' + (everConnected ? ' offline' : '');
+                pill.textContent = everConnected ? 'NO CONNECTION' : 'CONNECTING';
+                return;
+            }
+            pill.className = 'state-pill ' + (currentState || '');
+            pill.textContent = STATE_LABELS[currentState] || '';
+        }
+
+        function renderTime(kind, ms, { pending = false, suspect = false } = {}) {
+            const el = document.getElementById(`value-${kind}`);
+            const has = ms != null && ms > 0;
+            el.textContent = has ? (ms / 1000).toFixed(2) : '--';
+            el.classList.toggle('waiting', !has);
+            el.classList.toggle('pending', !has && pending);
+            document.getElementById(`flag-${kind}`).textContent = (has && suspect) ? '⚠ sensor clock out of sync' : '';
         }
 
         function updateState(data) {
             const prevState = currentState;
             currentState = data.state;
+            lastStateData = data;
             const session = data.session;
 
-            document.getElementById('status-dot').className = 'status-dot ' + currentState;
+            renderStatePill();
 
-            const teeHogEl = document.getElementById('value-tee-hog');
-            if (session.tee_to_hog_close_ms != null && session.tee_to_hog_close_ms > 0) {
-                teeHogEl.textContent = (session.tee_to_hog_close_ms / 1000).toFixed(2);
-                teeHogEl.classList.remove('waiting');
-            } else {
-                teeHogEl.textContent = '--';
-                teeHogEl.classList.add('waiting');
-            }
+            // Until the next stone produces a time, keep showing the previous one (dimmed).
+            const current = session.record_id != null;
+            const shown = current ? session : (data.previous || session);
+            const isPrevious = shown !== session;
 
-            const hogHogEl = document.getElementById('value-hog-hog');
-            if (session.hog_to_hog_ms != null && session.hog_to_hog_ms > 0) {
-                hogHogEl.textContent = (session.hog_to_hog_ms / 1000).toFixed(2);
-                hogHogEl.classList.remove('waiting');
-            } else {
-                hogHogEl.textContent = '--';
-                hogHogEl.classList.add('waiting');
-            }
+            // A stone from the far end has no tee-hog split; its second time is hog-tee.
+            const reverse = shown.direction === 'reverse';
+            document.getElementById('label-tee-hog').textContent = reverse ? 'Hog-Tee' : 'Tee-Hog';
+            renderTime('tee-hog', reverse ? shown.hog_to_tee_ms : shown.tee_to_hog_close_ms, {
+                pending: !!shown.waiting_for_tee,
+                suspect: shown.tee_hog_suspect
+            });
+            renderTime('hog-hog', shown.hog_to_hog_ms, {
+                pending: !!shown.waiting_for_hog_far,
+                suspect: shown.hog_hog_suspect
+            });
+            document.getElementById('card-tee-hog').classList.toggle('previous', isPrevious);
+            document.getElementById('card-hog-hog').classList.toggle('previous', isPrevious);
 
-            document.getElementById('btn-rearm').disabled = false;
-
-            // --- Voice announcements (only on transitions / first-availability) ---
-            // Armed
-            const speechEnabled = shouldSpeakEnabled() && firstStateSeen;
-            firstStateSeen = true;
-            if (speechEnabled) {
-                // "armed" state transition
-                if (currentState === 'armed' && prevState !== 'armed') {
-                    if (serverSettings.speak_ready) {
-                        say('ready to go', { interrupt: true });
-                    }
-                    // reset per-run announcements for the new session
-                    lastSeen.tee_to_hog_close_ms = null;
-                    lastSeen.hog_to_hog_ms = null;
-                }
-
-                // Tee-Hog (announce once when it first appears)
-                const teeMs = (session.tee_to_hog_close_ms != null && session.tee_to_hog_close_ms > 0) ? Number(session.tee_to_hog_close_ms) : null;
-                if ((lastSeen.tee_to_hog_close_ms == null || lastSeen.tee_to_hog_close_ms <= 0) && teeMs != null) {
-                    if (serverSettings.speak_tee_hog) {
-                        const phrase = formatSecondsLikeBase(teeMs / 1000);
-                        if (phrase) say(phrase);
-                    }
-                }
-
-                // Hog-Hog (announce once when it first appears)
-                const hogMs = (session.hog_to_hog_ms != null && session.hog_to_hog_ms > 0) ? Number(session.hog_to_hog_ms) : null;
-                if ((lastSeen.hog_to_hog_ms == null || lastSeen.hog_to_hog_ms <= 0) && hogMs != null) {
-                    if (serverSettings.speak_hog_hog) {
-                        const phrase = formatSecondsLikeBase(hogMs / 1000);
-                        if (phrase) say(phrase);
-                    }
-                }
-            }
-
-            // Track last-seen values to avoid repeating announcements on every state_update
-            lastSeen.state = currentState;
-            lastSeen.tee_to_hog_close_ms = session.tee_to_hog_close_ms;
-            lastSeen.hog_to_hog_ms = session.hog_to_hog_ms;
+            announce(data, prevState);
         }
 
+        // --- History ---
+
         const HISTORY_ROWS = 15;
+
+        function historyCell(ms, suspect, { waiting = false, missed = false } = {}) {
+            if (ms != null && ms > 0) {
+                const flag = suspect ? '<span class="suspect" title="Sensor clock was out of sync">⚠</span>' : '';
+                return (ms / 1000).toFixed(2) + flag;
+            }
+            if (waiting) return '<span class="muted" title="Stone is on its way">…</span>';
+            if (missed) return '<span class="muted" title="Did not get there">—</span>';
+            return '';  // not measured in this direction
+        }
 
         // The server pushes the history over the WebSocket whenever it changes.
         function renderHistory(data) {
             if (!Array.isArray(data)) return;
             const tbody = document.getElementById('history-body');
+            const rows = data.slice(0, HISTORY_ROWS);
+            document.getElementById('history-table').classList.toggle(
+                'has-reverse', rows.some(record => record.direction === 'reverse'));
             if (data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="3" class="empty-history">No measurements yet</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-history">No measurements yet</td></tr>';
                 return;
             }
-            tbody.innerHTML = data.slice(0, HISTORY_ROWS).map(record => {
+            tbody.innerHTML = rows.map(record => {
                 const time = record.timestamp ? new Date(record.timestamp).toLocaleTimeString('sv-SE') : '--';
-                const teeHog = (record.tee_to_hog_close_ms != null && record.tee_to_hog_close_ms > 0)
-                    ? (record.tee_to_hog_close_ms / 1000).toFixed(2) : '--';
-                const hogHog = (record.hog_to_hog_ms != null && record.hog_to_hog_ms > 0)
-                    ? (record.hog_to_hog_ms / 1000).toFixed(2) : '--';
+                // The last sensor of a run: far hog (hog-hog) from the near end, tee (hog-tee) from the far end.
+                const reverse = record.direction === 'reverse';
+                const last = { waiting: !record.final_missed, missed: !!record.final_missed };
+                const teeHog = reverse ? '' : historyCell(record.tee_to_hog_close_ms, record.tee_hog_suspect);
+                const hogHog = historyCell(record.hog_to_hog_ms, record.hog_hog_suspect, reverse ? {} : last);
+                const hogTee = reverse ? historyCell(record.hog_to_tee_ms, record.tee_hog_suspect, last) : '';
+                const id = Number(record.id);
                 return `<tr>
-                    <td class="time-col">${time}</td>
+                    <td class="time-col">${escapeHtml(time)}</td>
                     <td class="tee-hog-col">${teeHog}</td>
                     <td class="hog-hog-col">${hogHog}</td>
+                    <td class="tee-hog-col hog-tee-col">${hogTee}</td>
+                    <td class="delete-col"><button class="btn-delete" title="Delete this time" onclick="deleteRecord(${id})">&times;</button></td>
                 </tr>`;
             }).join('');
         }
@@ -946,14 +1204,25 @@
             if (ws && ws.readyState === WebSocket.OPEN) {
                 ws.send(JSON.stringify({ type: 'arm' }));
             } else {
-                await fetch('/api/arm', { method: 'POST' });
+                try { await fetch('/api/arm', { method: 'POST' }); } catch (_) {}
+            }
+        }
+
+        async function deleteRecord(id) {
+            if (!confirm('Delete this time?')) return;
+            try {
+                await fetch(`/api/times/${id}`, { method: 'DELETE' });
+            } catch (_) {
+                alert('Could not delete (no connection to the timer).');
             }
         }
 
         async function clearHistory() {
-            if (confirm('Clear all history?')) {
+            if (!confirm('Clear all history?')) return;
+            try {
                 await fetch('/api/clear', { method: 'POST' });
-                loadHistory();
+            } catch (_) {
+                alert('Could not clear the history (no connection to the timer).');
             }
         }
 
@@ -963,7 +1232,7 @@
             const mainRow = document.querySelector('.main-row');
             const icon = document.getElementById('toggle-icon');
             const text = document.getElementById('toggle-text');
-            
+
             if (historyVisible) {
                 section.classList.remove('collapsed');
                 mainRow.classList.remove('expanded');
@@ -999,7 +1268,7 @@
             const delta = startY - clientY;
             const newHeight = Math.max(0, Math.min(400, startHeight + delta));
             historySection.style.flex = `0 0 ${newHeight}px`;
-            
+
             const mainRow = document.querySelector('.main-row');
             if (newHeight < 30) {
                 mainRow.classList.add('expanded');
@@ -1029,8 +1298,11 @@
                 .catch(() => {});
         }
 
+        // --- Sensors, alerts, alignment ---
+
         function updateSensors(data) {
             if (!data || !data.sensors) return;
+            lastSensors = data.sensors;
             for (const s of data.sensors) {
                 const el = document.getElementById(`sensor-${s.device_id}`);
                 if (!el) continue;
@@ -1044,6 +1316,33 @@
                 }
                 el.title = title;
             }
+            renderAlerts();
+            renderAlignment();
+        }
+
+        // Problems are spelled out: the dots are small and tooltips don't exist on a touchscreen.
+        function renderAlerts() {
+            const alerts = [];
+            if (!connected) {
+                if (everConnected) {
+                    alerts.push({ error: true, text: 'No connection to the timer. Reconnecting… Times shown may be out of date.' });
+                }
+            } else if (lastSensors) {
+                for (const s of lastSensors) {
+                    if (s.status === 'offline') {
+                        alerts.push({ error: true, text: `${s.label} sensor is offline` });
+                        continue;
+                    }
+                    if (s.clock_ok === false) {
+                        alerts.push({ text: `${s.label} sensor clock is out of sync. Times are unreliable.` });
+                    }
+                    if (s.beam_stuck) {
+                        alerts.push({ text: `${s.label} beam is blocked. Check the laser alignment.` });
+                    }
+                }
+            }
+            document.getElementById('alerts').innerHTML = alerts.map(a =>
+                `<div class="alert${a.error ? ' error' : ''}">${escapeHtml(a.text)}</div>`).join('');
         }
 
         function loadSensors() {
@@ -1053,10 +1352,49 @@
                 .catch(() => {});
         }
 
-        // Settings
+        // Timing is paused (disarmed) while aligning, so waving a hand through a
+        // beam doesn't start measurements or make the timer talk.
+        let alignmentOpen = false;
+        let rearmAfterAlignment = false;
+
+        function renderAlignment() {
+            if (!alignmentOpen) return;
+            const rows = (lastSensors || []).map(s => {
+                let cls = '';
+                let text = 'No data';
+                if (s.status === 'offline') text = 'Offline';
+                else if (s.beam_blocked === true) { cls = 'blocked'; text = 'BLOCKED'; }
+                else if (s.beam_blocked === false) { cls = 'clear'; text = 'Beam OK'; }
+                return `<div class="align-row"><span>${escapeHtml(s.label)}</span>` +
+                    `<span class="align-state ${cls}">${text}</span></div>`;
+            });
+            document.getElementById('alignment-rows').innerHTML = rows.join('') ||
+                '<div class="setting-note">No sensor data yet.</div>';
+        }
+
+        async function openAlignment() {
+            closeSettings();
+            alignmentOpen = true;
+            rearmAfterAlignment = currentState !== null && currentState !== 'idle';
+            renderAlignment();
+            document.getElementById('alignment-modal').classList.add('open');
+            try { await fetch('/api/disarm', { method: 'POST' }); } catch (_) {}
+        }
+
+        function closeAlignment(event) {
+            if (event && event.target !== event.currentTarget) return;
+            if (!alignmentOpen) return;
+            alignmentOpen = false;
+            document.getElementById('alignment-modal').classList.remove('open');
+            if (rearmAfterAlignment) armSystem();
+        }
+
+        // --- Settings ---
+
         function openSettings() {
             fillSettingsForm();
             loadSettings().then(fillSettingsForm);
+            loadSpeaker();
             document.getElementById('settings-modal').classList.add('open');
         }
 
@@ -1085,12 +1423,10 @@
             document.getElementById('speak-tee-hog').checked = !!data.speak_tee_hog;
             document.getElementById('speak-hog-hog').checked = !!data.speak_hog_hog;
             document.getElementById('auto-rearm-enabled').checked = !!data.auto_rearm_enabled;
+            document.getElementById('two-way-enabled').checked = !!data.two_way_enabled;
             const afterS = Number(data.auto_rearm_after_s);
-            if (Number.isFinite(afterS) && afterS >= 0) {
-                document.getElementById('auto-rearm-minutes').value = String(afterS / 60);
-            } else {
-                document.getElementById('auto-rearm-minutes').value = '2';
-            }
+            document.getElementById('auto-rearm-seconds').value =
+                (Number.isFinite(afterS) && afterS >= 0) ? String(afterS) : '3';
             updateSpeechOptions();
             updateAutoRearmOptions();
         }
@@ -1125,26 +1461,65 @@
             }
         });
 
+        // Speaker volume applies immediately (not on Save) so it can be tried with the test button.
+        function showSpeaker(data) {
+            const row = document.getElementById('speaker-volume-row');
+            const available = !!(data && data.available && data.volume != null);
+            row.style.display = available ? 'flex' : 'none';
+            if (available) {
+                document.getElementById('speaker-volume').value = String(data.volume);
+                document.getElementById('speaker-volume-value').textContent = `${data.volume}%`;
+            }
+        }
+
+        function loadSpeaker() {
+            fetch('/api/speaker')
+                .then(r => r.json())
+                .then(showSpeaker)
+                .catch(() => showSpeaker(null));
+        }
+
+        document.getElementById('speaker-volume').addEventListener('input', () => {
+            document.getElementById('speaker-volume-value').textContent =
+                `${document.getElementById('speaker-volume').value}%`;
+        });
+
+        document.getElementById('speaker-volume').addEventListener('change', () => {
+            fetch('/api/speaker', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ volume: Number(document.getElementById('speaker-volume').value) })
+            })
+                .then(r => r.json())
+                .then(showSpeaker)
+                .catch(() => {});
+        });
+
+        function testSpeaker() {
+            fetch('/api/speaker/test', { method: 'POST' }).catch(() => {
+                alert('Could not reach the timer.');
+            });
+        }
+
         function updateAutoRearmOptions() {
             const enabled = document.getElementById('auto-rearm-enabled').checked;
-            const group = document.getElementById('auto-rearm-options');
-            if (group) group.style.opacity = enabled ? '1' : '0.4';
-            const minutesEl = document.getElementById('auto-rearm-minutes');
-            if (minutesEl) minutesEl.disabled = !enabled;
+            document.getElementById('auto-rearm-options').style.opacity = enabled ? '1' : '0.4';
+            document.getElementById('auto-rearm-seconds').disabled = !enabled;
         }
 
         document.getElementById('auto-rearm-enabled').addEventListener('change', updateAutoRearmOptions);
 
         async function saveSettings() {
-            const minutes = Number(document.getElementById('auto-rearm-minutes').value);
-            const afterS = Number.isFinite(minutes) ? Math.round(minutes * 60) : 120;
+            const seconds = Number(document.getElementById('auto-rearm-seconds').value);
+            const afterS = Number.isFinite(seconds) ? Math.round(seconds) : 3;
             const settings = {
                 speech_enabled: document.getElementById('speech-enabled').checked,
                 speak_ready: document.getElementById('speak-ready').checked,
                 speak_tee_hog: document.getElementById('speak-tee-hog').checked,
                 speak_hog_hog: document.getElementById('speak-hog-hog').checked,
                 auto_rearm_enabled: document.getElementById('auto-rearm-enabled').checked,
-                auto_rearm_after_s: Math.max(0, Math.min(afterS, 30 * 60))
+                auto_rearm_after_s: Math.max(0, Math.min(afterS, 30 * 60)),
+                two_way_enabled: document.getElementById('two-way-enabled').checked
             };
             applySettings(settings);
             try {
@@ -1162,6 +1537,7 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            renderStatePill();
             // The WebSocket delivers state, history, sensors and settings on connect
             // and on every change. These one-off fetches just fill the page sooner.
             loadStatus();
@@ -1169,6 +1545,7 @@
             loadSensors();
             loadSettings();
             connectWebSocket();
+            setInterval(checkConnection, 2000);
             // Some browsers (notably Safari) populate voices asynchronously.
             if (speechSupported()) {
                 try {

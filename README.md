@@ -932,14 +932,35 @@ own speaker only: voice in a browser or the iPhone app is a per-device switch.
   "speak_tee_hog": true,
   "speak_hog_hog": false,
   "auto_rearm_enabled": false,
-  "auto_rearm_after_s": 120
+  "auto_rearm_after_s": 3,
+  "two_way_enabled": false,
+  "speaker_volume": null
 }
 ```
+With `auto_rearm_enabled` the timer arms itself again `auto_rearm_after_s` seconds
+after a stone is done: after it passed the far hog line, or after `hog_far_timeout_s`
+(default 25 s) without it getting there. `speaker_volume` is set through `/api/speaker`.
+
+### GET /api/speaker, POST /api/speaker, POST /api/speaker/test
+Speaker volume in percent via `amixer` (`{"available": true, "volume": 70}`; POST
+`{"volume": 0-100}`), and a test announcement that plays even when speech is off.
+If no mixer control is found `available` is `false`; set `server.volume_control`.
 
 ### GET /api/times
 Get history (latest measurements). The history is saved to `history.json` in the
 install directory and survives restarts. `DELETE /api/times/{id}` removes one
 record, `DELETE /api/times` (or `POST /api/clear`) removes all.
+`GET /api/times.csv` downloads the whole history as CSV.
+
+Each record has a `direction`. `forward` stones are thrown from the near end (where
+the tee sensor is) and have `tee_to_hog_close_ms` and `hog_to_hog_ms`. `reverse`
+stones are thrown from the far end towards the timer and have `hog_to_hog_ms` and
+`hog_to_tee_ms`; there is no sensor at the far tee line, so no tee-hog split.
+
+The last time of a record (`hog_to_hog_ms` forward, `hog_to_tee_ms` reverse) is
+`null` while the stone is on its way and stays `null` with `final_missed: true` if
+it never got there. `tee_hog_suspect` / `hog_hog_suspect` mark times taken while the
+sensor involved had its clock flagged.
 ```json
 [
   {
@@ -972,7 +993,11 @@ pushes a new one whenever that data changes:
 {"type": "history", "data": [...]}      // same shape as GET /api/times
 {"type": "sensors", "data": {...}}      // same shape as GET /api/sensors
 {"type": "settings", "data": {...}}     // same shape as GET /api/settings
+{"type": "ping"}                        // every 5 s, so clients can detect a dead link
 ```
+`state_update` also carries `previous`: the last run that produced a time (same
+shape as `session`, or `null`). Clients keep showing it after a rearm until the
+next stone produces a time.
 
 Send commands:
 ```json

@@ -33,11 +33,12 @@ server:
   alsa_device: "default:CARD=Headphones"
   # Start ARMED at boot (Pi 4 only)
   auto_arm_on_start: true
-  # Auto-rearm back to ARMED if we get stuck in MEASURING after the first trigger.
-  # Useful if a run is aborted / sensor missed and the UI would otherwise stay "measuring".
+  # Rearm automatically after each stone: after_s seconds after it passed the far
+  # hog line, or after we stopped waiting for it (hog_far_timeout_s below).
+  # Can also be changed in Settings in the web UI.
   auto_rearm:
     enabled: false
-    after_s: 120
+    after_s: 3
   speech:
     speak_ready: true
     speak_tee_hog: true
@@ -60,6 +61,22 @@ server:
   # A sensor is flagged (orange dot) when its clock appears to differ from the
   # server's by more than this. Times involving that sensor are then unreliable.
   # clock_skew_warn_ms: 25
+  # A tee trigger with no near-hog trigger within this time was not a stone
+  # (someone crossed the beam): go back to armed. 0 disables.
+  # misfire_timeout_s: 8
+  # No far-hog trigger within this time after the near hog: the stone didn't get
+  # there. The record is marked accordingly and auto-rearm (if enabled) kicks in.
+  # hog_far_timeout_s: 25
+  # Also time stones thrown from the far end (far hog -> near hog -> tee): they
+  # give a hog-hog and a hog-tee time, but no tee-hog split (no sensor at the far
+  # tee line). Off by default. Can also be changed in Settings.
+  # two_way: false
+  # Far-end stones: no tee trigger within this time after the near hog means the
+  # stone stopped before the tee line.
+  # hog_tee_timeout_s: 12
+  # ALSA mixer control for the volume slider in Settings. Default: the first of
+  # PCM, Master, Headphone, Speaker, Digital that exists (see: amixer scontrols).
+  # volume_control: "PCM"
   # Number of measurements kept in the history.
   # max_history: 100
   # Where history.json and runtime_settings.json are stored (default: install dir).

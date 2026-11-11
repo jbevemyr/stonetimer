@@ -277,7 +277,12 @@ Sensors send a heartbeat every 5 s (`heartbeat_interval_s`):
 }
 ```
 
-The server uses it for two things:
+Heartbeats also carry `beam_blocked` (current beam state). When the beam is restored
+after a trigger the sensor sends `{"type": "beam", "device_id": "tee", "blocked": false}`.
+The server shows this live on the Sensor alignment screen and warns when a beam
+stays blocked for more than a few seconds.
+
+The server uses heartbeats for two more things:
 - **Liveness:** a sensor not heard from for `sensor_timeout_s` is shown as offline
 - **Clock check:** receive time minus `timestamp_ns` is the clock offset plus the
   network delay. The smallest of the last six samples is used as the estimate; if it
@@ -313,7 +318,42 @@ The server uses it for two things:
 
 The server also pushes `history`, `sensors` and `settings` messages (same payloads
 as the corresponding `GET /api/...` endpoints) on connect and whenever they change,
-so clients don't need to poll.
+so clients don't need to poll. A `ping` message every 5 s lets clients tell a dead
+connection from a quiet one.
+
+`data.previous` holds the last run that produced a time, so clients can keep it on
+screen after a rearm.
+
+### Timeouts
+
+- **Misfire** (`misfire_timeout_s`, 8 s): if no near-hog trigger follows a tee
+  trigger in time it wasn't a stone, and the server goes back to ARMED.
+- **Far hog** (`hog_far_timeout_s`, 25 s): if the stone doesn't reach the far hog
+  line the record is marked `final_missed`. A far-hog trigger that arrives after
+  a rearm, but within this time, still completes the previous run.
+- **Auto-rearm** (optional setting): arms again a few seconds after the run is done,
+  i.e. after the last sensor triggered or its timeout.
+
+### Two-way play (optional, off by default)
+
+With `two_way_enabled` on in Settings, stones thrown from the far end are timed
+too. The sensors stay where they are; the direction of a run follows from which
+sensor triggers first while ARMED.
+
+| | First | Then | Last | Times |
+|---|---|---|---|---|
+| From the near end (`forward`) | tee | hog_close | hog_far | tee-hog, hog-hog |
+| From the far end (`reverse`) | hog_far | hog_close | tee | hog-hog, hog-tee |
+
+There is no sensor at the far tee line, so far-end stones have no tee-hog split.
+For those, `hog_far_timeout_s` is how long the stone gets to reach the near hog
+line, and `hog_tee_timeout_s` (12 s) how long from there to the tee line. A lone
+far-hog trigger (someone crossing the line) therefore shows MEASURING until it
+times out, but a tee trigger in the meantime takes over as a near-end stone, so no
+delivery is lost. hog_close never starts a measurement.
+
+A fourth sensor at the far tee line would give far-end stones a real tee-hog split;
+that is not implemented.
 
 **Client → Server commands:**
 ```json

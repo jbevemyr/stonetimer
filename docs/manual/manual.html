@@ -1,0 +1,170 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Stone Timer – quick guide</title><style>
+@page { size: A4; margin: 9mm 12mm 8mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: "Noto Sans", "DejaVu Sans", "Liberation Sans", sans-serif;
+       font-size: 8.4pt; line-height: 1.3; color: #111; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+header { display: flex; align-items: baseline; gap: 10pt; border-bottom: 2.2pt solid #111; padding-bottom: 3pt; }
+h1 { font-size: 21pt; margin: 0; white-space: nowrap; letter-spacing: -0.3pt; }
+.sub { font-size: 11pt; color: #444; }
+.intro { margin: 5pt 0 2pt; font-size: 9.2pt; }
+h2 { font-size: 11.5pt; margin: 0 0 3pt; padding-bottom: 1.5pt; border-bottom: 0.8pt solid #999; }
+ol, ul { margin: 0; padding-left: 13pt; }
+li { margin-bottom: 2.2pt; }
+.cols { display: flex; gap: 14pt; margin-top: 6pt; }
+.cols > div { flex: 1 1 0; }
+.qrs { display: flex; gap: 8pt; margin: 4pt 0; }
+.qr { flex: 1 1 0; border: 0.8pt solid #999; border-radius: 4pt; padding: 4pt; text-align: center; }
+.qr svg { width: 24mm; height: 24mm; display: block; margin: 0 auto; }
+.qr .cap { font-weight: bold; font-size: 9.2pt; }
+.qr .det { font-size: 8pt; }
+.small { font-size: 8pt; color: #333; margin: 0; }
+.tips { margin-top: 7pt; }
+table { width: 100%; border-collapse: collapse; margin-top: 2pt; }
+th { text-align: left; font-size: 8pt; color: #555; font-weight: normal; padding: 0 5pt 1pt 0; }
+td { vertical-align: top; padding: 1.6pt 5pt 1.6pt 0; border-top: 0.5pt solid #ccc; }
+td:first-child { width: 31%; font-weight: bold; }
+td:first-child i { font-weight: normal; }
+.trouble { margin-top: 7pt; }
+.more { display: flex; align-items: center; gap: 8pt; margin-top: 8pt; padding: 4pt 6pt; border: 0.8pt solid #999; border-radius: 4pt; font-size: 8pt; }
+.more svg { width: 19mm; height: 19mm; flex: none; }
+.more > div { flex: 1; }
+.contact { margin-top: 4pt; }
+.write { border-bottom: 0.6pt solid #111; height: 13pt; }
+.diagram { width: 88%; display: block; margin: 3pt auto 0; }
+</style></head><body>
+<section class="page" lang="sv">
+  <header><h1>Stone Timer</h1><span class="sub">Snabbguide – tidtagning av curlingstenar</span></header>
+  <p class="intro">Mäter tiden från tee-linjen till närmaste hoglinje (Tee-Hog) och mellan hoglinjerna (Hog-Hog). Tiderna visas på skärmen, läses upp i högtalaren och kan följas i mobilen.</p>
+  
+<svg class="diagram" viewBox="0 0 900 192" font-family="Noto Sans, DejaVu Sans, sans-serif" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="40" width="860" height="110" fill="#f3f6f8" stroke="#111" stroke-width="1.2"/>
+  <circle cx="150" cy="95" r="50" fill="none" stroke="#9aa7b0" stroke-width="1.2"/>
+  <circle cx="150" cy="95" r="32" fill="none" stroke="#9aa7b0" stroke-width="1.2"/>
+  <circle cx="150" cy="95" r="14" fill="none" stroke="#9aa7b0" stroke-width="1.2"/>
+  <rect x="40" y="89" width="10" height="12" fill="#111"/>
+  
+        <line x1="150" y1="40" x2="150" y2="150" stroke="#111" stroke-width="1.4"/>
+        <line x1="150" y1="32" x2="150" y2="158" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="141" y="16" width="18" height="16" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <circle cx="150" cy="164" r="6" fill="#d6281e"/>
+        <text x="150" y="186" font-size="11.5" font-weight="bold" text-anchor="middle">Tee-linje</text>
+  
+        <line x1="300" y1="40" x2="300" y2="150" stroke="#111" stroke-width="1.4"/>
+        <line x1="300" y1="32" x2="300" y2="158" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="284" y="12" width="32" height="20" rx="3" fill="#111"/>
+        <circle cx="300" cy="164" r="6" fill="#d6281e"/>
+        <text x="300" y="186" font-size="11.5" font-weight="bold" text-anchor="middle">Hoglinje (nära)</text>
+  
+        <line x1="760" y1="40" x2="760" y2="150" stroke="#111" stroke-width="1.4"/>
+        <line x1="760" y1="32" x2="760" y2="158" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="751" y="16" width="18" height="16" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <circle cx="760" cy="164" r="6" fill="#d6281e"/>
+        <text x="760" y="186" font-size="11.5" font-weight="bold" text-anchor="middle">Hoglinje (bortre)</text>
+  <line x1="380" y1="95" x2="680" y2="95" stroke="#444" stroke-width="1.4"/>
+  <path d="M680 95 l-14 -7 v14 z" fill="#444"/>
+  <text x="530" y="85" font-size="10.5" text-anchor="middle" fill="#444">Stenens riktning</text>
+  <text x="225" y="128" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#1c5fa8">Tee-Hog</text>
+  <text x="530" y="128" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#1c5fa8">Hog-Hog</text>
+  <g transform="translate(400 0)">
+    <rect x="0" y="1" width="22" height="13" rx="3" fill="#111"/><text x="29" y="12" font-size="10">Huvudenhet med skärm</text>
+    <rect x="4" y="19" width="14" height="12" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/><text x="29" y="29" font-size="10">Sensorenhet</text>
+    <circle cx="197" cy="8" r="6" fill="#d6281e"/><text x="211" y="12" font-size="10">Laser</text>
+    <line x1="189" y1="25" x2="205" y2="25" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/><text x="211" y="29" font-size="10">Laserstråle</text>
+  </g>
+</svg>
+  <div class="cols">
+    <div>
+      <h2>1. Ställ upp</h2><ol><li>Ställ <b>huvudenheten</b> (med skärm) vid närmaste hoglinjen och sensorenheterna vid <b>tee-linjen</b> och <b>bortre hoglinjen</b>. Enheterna är märkta.</li><li>Ställ en <b>laser</b> mitt emot varje enhet, på andra sidan banan, så att strålen går längs linjen.</li><li>Koppla in strömmen. <b>Starta huvudenheten först</b> – den skapar det wifi som sensorerna ansluter till. Vänta ett par minuter.</li><li>Rikta lasrarna: tryck på kugghjulet ⚙ och <b>Sensor alignment</b>. Flytta lasern tills alla tre visar att strålen träffar. Strålen ska gå så lågt att stenen bryter den.</li><li>Klart när de två prickarna uppe till höger på skärmen är <b>gröna</b> och inga varningar visas.</li></ol>
+      <div class="tips"><h2>3. Ta tid</h2><ol><li>Tryck <b>Rearm</b>. När det står <b>READY</b> (grönt) är systemet redo.</li><li>Lägg stenen. Mätningen startar när stenen passerar tee-linjen (<b>MEASURING</b>).</li><li><b>Tee-Hog</b> visas direkt vid hoglinjen, <b>Hog-Hog</b> när stenen passerat bortre hoglinjen. Stannar stenen innan dess avslutas mätningen av sig själv.</li><li>Tryck <b>Rearm</b> inför nästa sten, eller slå på <b>Rearm automatically after each stone</b> under ⚙.</li></ol></div>
+      <div class="more">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h2m1 0h4m2 0h1m4 0h7m-29 1h1m5 0h1m1 0h1m1 0h2m1 0h1m2 0h2m1 0h1m2 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h3m2 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h1m1 0h2m1 0h3m2 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m4 0h4m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m5 0h2m3 0h1m4 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h2m5 0h1m-21 1h1m2 0h7m2 0h2m2 0h2m1 0h1m1 0h1m2 0h1m1 0h3m-29 1h4m1 0h1m3 0h1m2 0h1m1 0h2m1 0h3m1 0h1m1 0h2m1 0h2m-26 1h3m1 0h1m2 0h3m2 0h2m1 0h1m2 0h1m2 0h2m1 0h1m-27 1h2m2 0h2m2 0h2m1 0h1m5 0h1m1 0h1m1 0h3m1 0h1m2 0h1m-29 1h2m1 0h2m1 0h2m1 0h7m4 0h1m1 0h2m4 0h1m-29 1h1m1 0h3m2 0h2m5 0h4m4 0h7m-29 1h4m1 0h3m1 0h1m2 0h1m1 0h2m2 0h5m1 0h1m1 0h1m1 0h1m-29 1h1m2 0h1m1 0h1m1 0h2m2 0h1m1 0h2m4 0h1m3 0h2m1 0h1m1 0h1m-27 1h1m1 0h1m1 0h3m2 0h1m3 0h1m3 0h3m3 0h1m-26 1h1m8 0h1m5 0h1m1 0h1m1 0h1m4 0h1m1 0h2m-28 1h4m2 0h11m1 0h2m4 0h2m2 0h1m-29 1h2m1 0h2m2 0h2m1 0h1m2 0h1m1 0h2m1 0h2m2 0h1m2 0h2m-27 1h2m1 0h1m1 0h4m1 0h1m1 0h2m2 0h3m1 0h8m-20 1h1m2 0h3m1 0h1m1 0h2m1 0h1m3 0h2m-26 1h7m1 0h2m2 0h2m1 0h2m2 0h2m1 0h1m1 0h2m-26 1h1m5 0h1m1 0h4m1 0h1m1 0h1m1 0h1m1 0h2m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h7m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h3m4 0h1m6 0h1m-29 1h1m1 0h3m1 0h1m5 0h7m1 0h2m1 0h2m1 0h3m-29 1h1m5 0h1m2 0h1m1 0h1m1 0h1m8 0h2m1 0h2m1 0h1m-29 1h7m1 0h2m1 0h2m1 0h3m2 0h2m1 0h1m1 0h1"/></svg>
+        <div>Fullständig dokumentation, kopplingsscheman och källkod:<br><b>github.com/jbevemyr/stonetimer</b>
+          <div class="contact">Kontaktperson i klubben:<div class="write"></div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h2>2. Mobilen (valfritt)</h2>
+      <p class="small">Ingen app behövs – tiderna visas på en webbsida. Skanna koderna med mobilens kamera, i tur och ordning.</p>
+      <div class="qrs">
+        <div class="qr"><div class="cap">A. Anslut till wifi</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h1m1 0h1m2 0h2m4 0h2m1 0h7m-29 1h1m5 0h1m1 0h3m2 0h2m7 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h4m2 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h3m1 0h4m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m4 0h3m1 0h2m1 0h2m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h4m4 0h1m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h1m5 0h3m-19 1h1m1 0h2m1 0h3m1 0h2m1 0h2m2 0h1m1 0h1m3 0h1m2 0h1m1 0h2m-29 1h1m2 0h2m2 0h4m5 0h1m2 0h2m1 0h1m1 0h1m1 0h2m-28 1h1m4 0h3m1 0h2m1 0h1m1 0h1m1 0h2m4 0h1m1 0h4m-26 1h1m7 0h1m2 0h1m5 0h1m5 0h1m-24 1h1m3 0h2m2 0h1m6 0h3m3 0h4m-26 1h2m1 0h1m2 0h1m3 0h6m1 0h2m1 0h2m-20 1h2m1 0h1m1 0h1m5 0h1m2 0h1m1 0h1m2 0h7m-26 1h1m1 0h1m1 0h5m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m2 0h1m-26 1h1m3 0h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h1m2 0h1m2 0h3m1 0h1m-28 1h1m1 0h2m2 0h2m1 0h4m1 0h1m2 0h1m1 0h2m6 0h1m-29 1h1m3 0h3m3 0h1m1 0h1m2 0h1m1 0h2m1 0h1m2 0h2m-22 1h2m2 0h3m1 0h2m3 0h3m4 0h1m2 0h3m-28 1h2m1 0h4m1 0h3m1 0h1m3 0h8m1 0h3m-21 1h1m1 0h1m2 0h2m1 0h1m3 0h1m3 0h1m1 0h1m-27 1h7m1 0h6m2 0h5m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h1m3 0h1m7 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m4 0h1m2 0h2m1 0h1m2 0h6m-26 1h1m1 0h3m1 0h1m1 0h2m2 0h5m4 0h1m1 0h1m1 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m3 0h3m1 0h1m2 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m3 0h3m1 0h1m1 0h1m3 0h1m1 0h1m1 0h2m1 0h1m-28 1h7m1 0h1m1 0h4m1 0h1m2 0h6m1 0h3"/></svg><div class="det">Nätverk: <b>stonetimer</b><br>Lösenord: <b>stonetimer</b></div></div>
+        <div class="qr"><div class="cap">B. Öppna sidan</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" class="segno"><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h2m4 0h1m1 0h1m1 0h7m-25 1h1m5 0h1m1 0h3m1 0h1m5 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m2 0h1m2 0h3m3 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h3m1 0h1m5 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m4 0h1m6 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h1m2 0h2m2 0h1m-17 1h1m2 0h6m2 0h2m2 0h1m1 0h1m2 0h1m1 0h3m-24 1h1m5 0h2m1 0h1m1 0h2m1 0h3m2 0h4m-24 1h1m1 0h1m1 0h5m2 0h5m1 0h5m2 0h1m-25 1h1m4 0h1m2 0h2m1 0h1m3 0h1m1 0h1m2 0h5m-23 1h1m2 0h3m1 0h1m1 0h2m1 0h1m1 0h3m5 0h1m-25 1h3m1 0h2m1 0h2m1 0h1m4 0h1m3 0h2m2 0h1m-24 1h4m2 0h2m2 0h4m1 0h3m3 0h4m-25 1h1m1 0h1m4 0h1m2 0h2m2 0h1m1 0h1m3 0h1m1 0h1m1 0h1m-25 1h1m1 0h2m2 0h1m1 0h1m1 0h1m1 0h3m1 0h5m1 0h2m-16 1h1m1 0h3m1 0h3m3 0h1m2 0h1m-24 1h7m1 0h2m1 0h4m1 0h1m1 0h1m1 0h2m2 0h1m-25 1h1m5 0h1m1 0h1m3 0h3m1 0h1m3 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m2 0h7m-22 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m4 0h2m1 0h1m1 0h2m-25 1h1m1 0h3m1 0h1m4 0h2m1 0h1m5 0h1m1 0h3m-25 1h1m5 0h1m2 0h1m1 0h2m2 0h1m1 0h4m1 0h3m-25 1h7m1 0h4m2 0h3m1 0h1m2 0h1m2 0h1"/></svg><div class="det"><b>192.168.50.1:8080</b></div></div>
+      </div>
+      <p class="small">Nätverket har inget internet. Om mobilen frågar: välj att stanna kvar. Laddas inte sidan, stäng av mobildata. Spara gärna sidan på hemskärmen. Vill du ha tiderna upplästa i hörlurar: ⚙ → <b>Voice on this device</b>.</p>
+      <div class="tips"><h2>Bra att veta</h2><ul><li>Allt som bryter en stråle räknas som en sten. Kliv över strålarna och håll borstarna undan när en mätning pågår.</li><li>Bara stenar från hacket vid tee-sensorn mäts. Stenar från andra hållet ger ingen tid.</li><li>Tidigare tider finns under <b>History</b>. Ta bort en felaktig tid med ✕, eller alla med <b>Clear</b>.</li><li>Röst och volym ställs in under ⚙ (<b>Voice on the timer's speaker</b>, <b>Test voice</b>).</li><li>När ni är klara: dra ur strömmen på alla enheter. Tiderna sparas.</li></ul></div>
+    </div>
+  </div>
+  <div class="trouble">
+    <h2>Om något krånglar</h2>
+    <table><tr><th>Vad du ser</th><th>Gör så här</th></tr><tr><td>Röd prick eller <i>”… sensor is offline”</i></td><td>Sensorenheten har ingen kontakt. Kontrollera strömmen och vänta två minuter. Hjälper det inte: dra ur och sätt i strömmen på den enheten.</td></tr><tr><td><i>”… beam is blocked”</i></td><td>Lasern träffar inte sensorn, eller något står i vägen. Rikta om under ⚙ → <b>Sensor alignment</b>.</td></tr><tr><td>Orange prick eller <i>”… clock is out of sync”</i></td><td>Klockorna har inte hunnit synka. Vänta några minuter efter start. Tider med ⚠ är opålitliga.</td></tr><tr><td>Ingen tid, eller bara streck</td><td>Står det READY? Bryter stenen strålen? Kontrollera höjd och riktning på lasern.</td></tr><tr><td>Mätningen startar av sig själv</td><td>Någon gick genom strålen vid tee-linjen. Den avbryts efter några sekunder; tryck annars <b>Rearm</b>.</td></tr><tr><td><i>NO CONNECTION</i> i mobilen</td><td>Kontrollera att mobilen är kvar på wifi <b>stonetimer</b> och att huvudenheten är igång.</td></tr><tr><td>Ingen röst</td><td>⚙ → kryssa i <b>Voice on the timer's speaker</b>, dra upp volymen och tryck <b>Test voice on speaker</b>.</td></tr><tr><td>Inget hjälper</td><td>Dra ur strömmen på alla tre enheter. Starta huvudenheten, vänta en minut, starta sedan sensorerna.</td></tr></table>
+  </div>
+</section>
+<section class="page" lang="en">
+  <header><h1>Stone Timer</h1><span class="sub">Quick guide – timing curling stones</span></header>
+  <p class="intro">Measures the time from the tee line to the near hog line (Tee-Hog) and between the hog lines (Hog-Hog). Times are shown on the screen, read out on the speaker and can be followed on a phone.</p>
+  
+<svg class="diagram" viewBox="0 0 900 192" font-family="Noto Sans, DejaVu Sans, sans-serif" xmlns="http://www.w3.org/2000/svg">
+  <rect x="20" y="40" width="860" height="110" fill="#f3f6f8" stroke="#111" stroke-width="1.2"/>
+  <circle cx="150" cy="95" r="50" fill="none" stroke="#9aa7b0" stroke-width="1.2"/>
+  <circle cx="150" cy="95" r="32" fill="none" stroke="#9aa7b0" stroke-width="1.2"/>
+  <circle cx="150" cy="95" r="14" fill="none" stroke="#9aa7b0" stroke-width="1.2"/>
+  <rect x="40" y="89" width="10" height="12" fill="#111"/>
+  
+        <line x1="150" y1="40" x2="150" y2="150" stroke="#111" stroke-width="1.4"/>
+        <line x1="150" y1="32" x2="150" y2="158" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="141" y="16" width="18" height="16" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <circle cx="150" cy="164" r="6" fill="#d6281e"/>
+        <text x="150" y="186" font-size="11.5" font-weight="bold" text-anchor="middle">Tee line</text>
+  
+        <line x1="300" y1="40" x2="300" y2="150" stroke="#111" stroke-width="1.4"/>
+        <line x1="300" y1="32" x2="300" y2="158" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="284" y="12" width="32" height="20" rx="3" fill="#111"/>
+        <circle cx="300" cy="164" r="6" fill="#d6281e"/>
+        <text x="300" y="186" font-size="11.5" font-weight="bold" text-anchor="middle">Hog line (near)</text>
+  
+        <line x1="760" y1="40" x2="760" y2="150" stroke="#111" stroke-width="1.4"/>
+        <line x1="760" y1="32" x2="760" y2="158" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/>
+        <rect x="751" y="16" width="18" height="16" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/>
+        <circle cx="760" cy="164" r="6" fill="#d6281e"/>
+        <text x="760" y="186" font-size="11.5" font-weight="bold" text-anchor="middle">Hog line (far)</text>
+  <line x1="380" y1="95" x2="680" y2="95" stroke="#444" stroke-width="1.4"/>
+  <path d="M680 95 l-14 -7 v14 z" fill="#444"/>
+  <text x="530" y="85" font-size="10.5" text-anchor="middle" fill="#444">Direction of play</text>
+  <text x="225" y="128" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#1c5fa8">Tee-Hog</text>
+  <text x="530" y="128" font-size="11.5" text-anchor="middle" font-weight="bold" fill="#1c5fa8">Hog-Hog</text>
+  <g transform="translate(400 0)">
+    <rect x="0" y="1" width="22" height="13" rx="3" fill="#111"/><text x="29" y="12" font-size="10">Main unit with screen</text>
+    <rect x="4" y="19" width="14" height="12" rx="3" fill="#fff" stroke="#111" stroke-width="1.6"/><text x="29" y="29" font-size="10">Sensor unit</text>
+    <circle cx="197" cy="8" r="6" fill="#d6281e"/><text x="211" y="12" font-size="10">Laser</text>
+    <line x1="189" y1="25" x2="205" y2="25" stroke="#d6281e" stroke-width="1.6" stroke-dasharray="5 3"/><text x="211" y="29" font-size="10">Laser beam</text>
+  </g>
+</svg>
+  <div class="cols">
+    <div>
+      <h2>1. Set up</h2><ol><li>Put the <b>main unit</b> (with the screen) at the near hog line and the sensor units at the <b>tee line</b> and the <b>far hog line</b>. The units are labelled.</li><li>Put a <b>laser</b> opposite each unit, on the other side of the sheet, so the beam runs along the line.</li><li>Connect power. <b>Start the main unit first</b>: it creates the Wi-Fi the sensors connect to. Wait a couple of minutes.</li><li>Aim the lasers: tap the gear ⚙ and <b>Sensor alignment</b>. Move each laser until all three show the beam hitting. Keep the beam low enough for a stone to break it.</li><li>You are done when the two dots at the top right of the screen are <b>green</b> and no warnings are shown.</li></ol>
+      <div class="tips"><h2>3. Time a stone</h2><ol><li>Tap <b>Rearm</b>. When it says <b>READY</b> (green) the system is waiting for a stone.</li><li>Throw. Timing starts when the stone crosses the tee line (<b>MEASURING</b>).</li><li><b>Tee-Hog</b> appears at the hog line, <b>Hog-Hog</b> when the stone has passed the far hog line. If the stone stops short, the measurement ends by itself.</li><li>Tap <b>Rearm</b> before the next stone, or turn on <b>Rearm automatically after each stone</b> under ⚙.</li></ol></div>
+      <div class="more">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h2m1 0h4m2 0h1m4 0h7m-29 1h1m5 0h1m1 0h1m1 0h2m1 0h1m2 0h2m1 0h1m2 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h3m2 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h1m1 0h2m1 0h3m2 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h1m4 0h4m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m5 0h2m3 0h1m4 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h2m5 0h1m-21 1h1m2 0h7m2 0h2m2 0h2m1 0h1m1 0h1m2 0h1m1 0h3m-29 1h4m1 0h1m3 0h1m2 0h1m1 0h2m1 0h3m1 0h1m1 0h2m1 0h2m-26 1h3m1 0h1m2 0h3m2 0h2m1 0h1m2 0h1m2 0h2m1 0h1m-27 1h2m2 0h2m2 0h2m1 0h1m5 0h1m1 0h1m1 0h3m1 0h1m2 0h1m-29 1h2m1 0h2m1 0h2m1 0h7m4 0h1m1 0h2m4 0h1m-29 1h1m1 0h3m2 0h2m5 0h4m4 0h7m-29 1h4m1 0h3m1 0h1m2 0h1m1 0h2m2 0h5m1 0h1m1 0h1m1 0h1m-29 1h1m2 0h1m1 0h1m1 0h2m2 0h1m1 0h2m4 0h1m3 0h2m1 0h1m1 0h1m-27 1h1m1 0h1m1 0h3m2 0h1m3 0h1m3 0h3m3 0h1m-26 1h1m8 0h1m5 0h1m1 0h1m1 0h1m4 0h1m1 0h2m-28 1h4m2 0h11m1 0h2m4 0h2m2 0h1m-29 1h2m1 0h2m2 0h2m1 0h1m2 0h1m1 0h2m1 0h2m2 0h1m2 0h2m-27 1h2m1 0h1m1 0h4m1 0h1m1 0h2m2 0h3m1 0h8m-20 1h1m2 0h3m1 0h1m1 0h2m1 0h1m3 0h2m-26 1h7m1 0h2m2 0h2m1 0h2m2 0h2m1 0h1m1 0h2m-26 1h1m5 0h1m1 0h4m1 0h1m1 0h1m1 0h1m1 0h2m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m2 0h1m1 0h1m2 0h1m2 0h7m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h3m4 0h1m6 0h1m-29 1h1m1 0h3m1 0h1m5 0h7m1 0h2m1 0h2m1 0h3m-29 1h1m5 0h1m2 0h1m1 0h1m1 0h1m8 0h2m1 0h2m1 0h1m-29 1h7m1 0h2m1 0h2m1 0h3m2 0h2m1 0h1m1 0h1"/></svg>
+        <div>Full documentation, wiring diagrams and source code:<br><b>github.com/jbevemyr/stonetimer</b>
+          <div class="contact">Club contact:<div class="write"></div></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <h2>2. Phone (optional)</h2>
+      <p class="small">No app is needed: the times are shown on a web page. Scan the codes with the phone camera, in order.</p>
+      <div class="qrs">
+        <div class="qr"><div class="cap">A. Join the Wi-Fi</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="segno"><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h1m1 0h1m2 0h2m4 0h2m1 0h7m-29 1h1m5 0h1m1 0h3m2 0h2m7 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h4m2 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h3m1 0h4m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m4 0h3m1 0h2m1 0h2m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h4m4 0h1m1 0h2m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m1 0h1m5 0h3m-19 1h1m1 0h2m1 0h3m1 0h2m1 0h2m2 0h1m1 0h1m3 0h1m2 0h1m1 0h2m-29 1h1m2 0h2m2 0h4m5 0h1m2 0h2m1 0h1m1 0h1m1 0h2m-28 1h1m4 0h3m1 0h2m1 0h1m1 0h1m1 0h2m4 0h1m1 0h4m-26 1h1m7 0h1m2 0h1m5 0h1m5 0h1m-24 1h1m3 0h2m2 0h1m6 0h3m3 0h4m-26 1h2m1 0h1m2 0h1m3 0h6m1 0h2m1 0h2m-20 1h2m1 0h1m1 0h1m5 0h1m2 0h1m1 0h1m2 0h7m-26 1h1m1 0h1m1 0h5m1 0h1m1 0h1m2 0h1m1 0h1m1 0h1m2 0h1m-26 1h1m3 0h1m1 0h2m1 0h1m1 0h1m3 0h1m2 0h1m2 0h1m2 0h3m1 0h1m-28 1h1m1 0h2m2 0h2m1 0h4m1 0h1m2 0h1m1 0h2m6 0h1m-29 1h1m3 0h3m3 0h1m1 0h1m2 0h1m1 0h2m1 0h1m2 0h2m-22 1h2m2 0h3m1 0h2m3 0h3m4 0h1m2 0h3m-28 1h2m1 0h4m1 0h3m1 0h1m3 0h8m1 0h3m-21 1h1m1 0h1m2 0h2m1 0h1m3 0h1m3 0h1m1 0h1m-27 1h7m1 0h6m2 0h5m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h1m3 0h1m7 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m4 0h1m2 0h2m1 0h1m2 0h6m-26 1h1m1 0h3m1 0h1m1 0h2m2 0h5m4 0h1m1 0h1m1 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m3 0h3m1 0h1m2 0h1m2 0h1m1 0h1m-29 1h1m5 0h1m3 0h3m1 0h1m1 0h1m3 0h1m1 0h1m1 0h2m1 0h1m-28 1h7m1 0h1m1 0h4m1 0h1m2 0h6m1 0h3"/></svg><div class="det">Network: <b>stonetimer</b><br>Password: <b>stonetimer</b></div></div>
+        <div class="qr"><div class="cap">B. Open the page</div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" class="segno"><path class="qrline" stroke="#000" d="M2 2.5h7m1 0h2m4 0h1m1 0h1m1 0h7m-25 1h1m5 0h1m1 0h3m1 0h1m5 0h1m5 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h1m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m2 0h1m2 0h3m3 0h1m1 0h3m1 0h1m-25 1h1m1 0h3m1 0h1m1 0h3m1 0h1m5 0h1m1 0h3m1 0h1m-25 1h1m5 0h1m4 0h1m6 0h1m5 0h1m-25 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h1m2 0h2m2 0h1m-17 1h1m2 0h6m2 0h2m2 0h1m1 0h1m2 0h1m1 0h3m-24 1h1m5 0h2m1 0h1m1 0h2m1 0h3m2 0h4m-24 1h1m1 0h1m1 0h5m2 0h5m1 0h5m2 0h1m-25 1h1m4 0h1m2 0h2m1 0h1m3 0h1m1 0h1m2 0h5m-23 1h1m2 0h3m1 0h1m1 0h2m1 0h1m1 0h3m5 0h1m-25 1h3m1 0h2m1 0h2m1 0h1m4 0h1m3 0h2m2 0h1m-24 1h4m2 0h2m2 0h4m1 0h3m3 0h4m-25 1h1m1 0h1m4 0h1m2 0h2m2 0h1m1 0h1m3 0h1m1 0h1m1 0h1m-25 1h1m1 0h2m2 0h1m1 0h1m1 0h1m1 0h3m1 0h5m1 0h2m-16 1h1m1 0h3m1 0h3m3 0h1m2 0h1m-24 1h7m1 0h2m1 0h4m1 0h1m1 0h1m1 0h2m2 0h1m-25 1h1m5 0h1m1 0h1m3 0h3m1 0h1m3 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h1m2 0h7m-22 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m4 0h2m1 0h1m1 0h2m-25 1h1m1 0h3m1 0h1m4 0h2m1 0h1m5 0h1m1 0h3m-25 1h1m5 0h1m2 0h1m1 0h2m2 0h1m1 0h4m1 0h3m-25 1h7m1 0h4m2 0h3m1 0h1m2 0h1m2 0h1"/></svg><div class="det"><b>192.168.50.1:8080</b></div></div>
+      </div>
+      <p class="small">The network has no internet. If the phone asks, choose to stay connected. If the page does not load, turn off mobile data. Add the page to the home screen for next time. For times read out in headphones: ⚙ → <b>Voice on this device</b>.</p>
+      <div class="tips"><h2>Good to know</h2><ul><li>Anything that breaks a beam counts as a stone. Step over the beams and keep brooms clear while a measurement is running.</li><li>Only stones thrown from the hack by the tee sensor are timed. Stones from the other end give no time.</li><li>Earlier times are under <b>History</b>. Remove a bad time with ✕, or all of them with <b>Clear</b>.</li><li>Voice and volume are under ⚙ (<b>Voice on the timer's speaker</b>, <b>Test voice</b>).</li><li>When you are finished, unplug all the units. The times are saved.</li></ul></div>
+    </div>
+  </div>
+  <div class="trouble">
+    <h2>If something is wrong</h2>
+    <table><tr><th>What you see</th><th>What to do</th></tr><tr><td>Red dot or <i>“… sensor is offline”</i></td><td>That sensor unit is not connected. Check its power and wait two minutes. If that does not help, unplug it and plug it in again.</td></tr><tr><td><i>“… beam is blocked”</i></td><td>The laser is not hitting the sensor, or something is in the way. Re-aim under ⚙ → <b>Sensor alignment</b>.</td></tr><tr><td>Orange dot or <i>“… clock is out of sync”</i></td><td>The clocks have not synchronised yet. Wait a few minutes after start-up. Times marked ⚠ are unreliable.</td></tr><tr><td>No time, or only dashes</td><td>Does it say READY? Does the stone break the beam? Check the height and aim of the laser.</td></tr><tr><td>Timing starts by itself</td><td>Someone walked through the tee line beam. It cancels after a few seconds; otherwise tap <b>Rearm</b>.</td></tr><tr><td><i>NO CONNECTION</i> on the phone</td><td>Check that the phone is still on the <b>stonetimer</b> Wi-Fi and that the main unit is running.</td></tr><tr><td>No voice</td><td>⚙ → tick <b>Voice on the timer's speaker</b>, raise the volume and tap <b>Test voice on speaker</b>.</td></tr><tr><td>Nothing helps</td><td>Unplug all three units. Start the main unit, wait a minute, then start the sensors.</td></tr></table>
+  </div>
+</section></body></html>

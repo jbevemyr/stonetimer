@@ -208,24 +208,17 @@ sudo reboot
 
 ## Boot splash screen (optional)
 
-If you want a simple boot splash during OS startup that shows:
-
-- Stone Timer
-- **jb@bevemyr.com**
-
-…you can enable a custom Plymouth theme:
+A boot splash can be shown during OS startup: the StoneTimer logo and a to-scale
+sketch of the sheet with the two timed segments (back → hog, hog → hog).
+Enable it with a custom Plymouth theme:
 
 ```bash
 sudo ./setup/setup_splash.sh
 ```
 
-You can also override the text:
-
-```bash
-sudo ./setup/setup_splash.sh "Stone Timer" "jb@bevemyr.com"
-```
-
-This uses Plymouth and generates a simple image-based splash (curling stone + text). If you use a different display resolution than the Pi 7" touchscreen, re-run the script after switching displays so it can regenerate the image at the detected resolution.
+The design is `setup/splash.svg` (800x480 viewBox). The script renders it to a PNG at the
+detected framebuffer resolution, keeping the aspect ratio. If you switch displays, re-run
+the script so the image is regenerated at the new resolution.
 
 ### Apple Watch & iOS
 

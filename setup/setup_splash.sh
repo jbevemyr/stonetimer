@@ -2,16 +2,10 @@
 # Boot splash screen setup for StoneTimer (Plymouth)
 # Run on the Pi 4 (or any Debian-based system using Plymouth).
 #
-# This installs Plymouth, creates a simple StoneTimer theme, enables "splash"
+# This installs Plymouth, renders setup/splash.svg into a StoneTimer theme, enables "splash"
 # on the kernel cmdline, and sets the default Plymouth theme.
 
 set -euo pipefail
-
-TITLE_DEFAULT="StoneTimer"
-SUBTITLE_DEFAULT="jb@bevemyr.com"
-
-TITLE="${1:-$TITLE_DEFAULT}"
-SUBTITLE="${2:-$SUBTITLE_DEFAULT}"
 
 echo "==================================="
 echo "StoneTimer Boot Splash (Plymouth)"
@@ -41,9 +35,14 @@ ImageDir=/usr/share/plymouth/themes/stonetimer
 ScriptFile=/usr/share/plymouth/themes/stonetimer/stonetimer.script
 EOF
 
-echo "[3/5] Generating splash image (curling stone + text)..."
+echo "[3/5] Rendering splash image..."
 
-# Try to detect the current framebuffer resolution. Default is the Pi 7" touchscreen (800x480).
+# The design lives in setup/splash.svg (800x480 viewBox). It is scaled to the
+# detected framebuffer size, keeping its aspect ratio; Plymouth centres it on black.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+install -m 0644 "${SCRIPT_DIR}/splash.svg" "${THEME_DIR}/splash.svg"
+
+# Default is the Pi 7" touchscreen (800x480).
 SPLASH_W=800
 SPLASH_H=480
 if command -v fbset >/dev/null 2>&1; then
@@ -54,144 +53,9 @@ if command -v fbset >/dev/null 2>&1; then
   fi
 fi
 
-# Render everything into one image to avoid text-overlap quirks in Plymouth text rendering.
-W="${SPLASH_W}"
-H="${SPLASH_H}"
-
-# Pre-compute all SVG numeric values (bash can't do floating point math natively).
-calc() { awk -v W="$W" -v H="$H" "BEGIN{printf \"%.2f\", ($1)}"; }
-
-ICE1_Y="$(calc 'H*0.74')"
-ICE1_C1X="$(calc 'W*0.25')"
-ICE1_C1Y="$(calc 'H*0.70')"
-ICE1_C2X="$(calc 'W*0.55')"
-ICE1_C2Y="$(calc 'H*0.80')"
-ICE1_X2="$(calc 'W')"
-ICE1_Y2="$(calc 'H*0.72')"
-
-ICE2_Y="$(calc 'H*0.80')"
-ICE2_C1X="$(calc 'W*0.30')"
-ICE2_C1Y="$(calc 'H*0.75')"
-ICE2_C2X="$(calc 'W*0.60')"
-ICE2_C2Y="$(calc 'H*0.88')"
-ICE2_X2="$(calc 'W')"
-ICE2_Y2="$(calc 'H*0.80')"
-
-STONE_TX="$(calc 'W/2')"
-STONE_TY="$(calc 'H*0.40')"
-STONE_SHADOW_CY="$(calc 'H*0.18')"
-STONE_SHADOW_RX="$(calc 'W*0.16')"
-STONE_SHADOW_RY="$(calc 'H*0.045')"
-
-STONE1_CY="$(calc 'H*0.10')"
-STONE1_RX="$(calc 'W*0.17')"
-STONE1_RY="$(calc 'H*0.055')"
-STONE2_CY="$(calc 'H*0.08')"
-STONE2_RX="$(calc 'W*0.15')"
-STONE2_RY="$(calc 'H*0.045')"
-
-RBAND_CY="$(calc 'H*0.12')"
-RBAND1_RX="$(calc 'W*0.12')"
-RBAND1_RY="$(calc 'H*0.03')"
-RBAND2_RX="$(calc 'W*0.10')"
-RBAND2_RY="$(calc 'H*0.024')"
-
-HL_CX="$(calc '-W*0.03')"
-HL_CY="$(calc 'H*0.06')"
-HL_RX="$(calc 'W*0.06')"
-HL_RY="$(calc 'H*0.02')"
-
-HANDLE_DY="$(calc '-H*0.01')"
-H_RECT_X="$(calc '-W*0.06')"
-H_RECT_Y="$(calc '-H*0.11')"
-H_RECT_W="$(calc 'W*0.12')"
-H_RECT_H="$(calc 'H*0.06')"
-H_RECT_RX="$(calc 'H*0.02')"
-
-H_STEM_X="$(calc '-W*0.02')"
-H_STEM_Y="$(calc '-H*0.16')"
-H_STEM_W="$(calc 'W*0.04')"
-H_STEM_H="$(calc 'H*0.06')"
-H_STEM_RX="$(calc 'H*0.015')"
-
-H_TOP_CY="$(calc '-H*0.16')"
-H_TOP_RX="$(calc 'W*0.055')"
-H_TOP_RY="$(calc 'H*0.02')"
-
-H_HI_CX="$(calc '-W*0.015')"
-H_HI_CY="$(calc '-H*0.165')"
-H_HI_RX="$(calc 'W*0.02')"
-H_HI_RY="$(calc 'H*0.012')"
-
-TEXT_TITLE_Y="$(calc 'H*0.70')"
-TEXT_SUB_Y="$(calc 'H*0.82')"
-FONT_TITLE="$(calc 'H*0.12')"
-FONT_SUB="$(calc 'H*0.055')"
-
-cat > "${THEME_DIR}/splash.svg" <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0b1220"/>
-      <stop offset="100%" stop-color="#000000"/>
-    </linearGradient>
-    <radialGradient id="iceGlow" cx="50%" cy="70%" r="60%">
-      <stop offset="0%" stop-color="#1f3b66" stop-opacity="0.35"/>
-      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
-    </radialGradient>
-    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#000" flood-opacity="0.55"/>
-    </filter>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="0.6"/>
-    </filter>
-  </defs>
-
-  <!-- Background -->
-  <rect x="0" y="0" width="${W}" height="${H}" fill="url(#bg)"/>
-  <rect x="0" y="0" width="${W}" height="${H}" fill="url(#iceGlow)"/>
-
-  <!-- Subtle ice lines -->
-  <g opacity="0.12">
-    <path d="M 0 ${ICE1_Y} C ${ICE1_C1X} ${ICE1_C1Y}, ${ICE1_C2X} ${ICE1_C2Y}, ${ICE1_X2} ${ICE1_Y2}" stroke="#b7d6ff" stroke-width="2" fill="none"/>
-    <path d="M 0 ${ICE2_Y} C ${ICE2_C1X} ${ICE2_C1Y}, ${ICE2_C2X} ${ICE2_C2Y}, ${ICE2_X2} ${ICE2_Y2}" stroke="#b7d6ff" stroke-width="2" fill="none"/>
-  </g>
-
-  <!-- Curling stone (simple illustration) -->
-  <g filter="url(#shadow)" transform="translate(${STONE_TX}, ${STONE_TY})">
-    <!-- stone base shadow -->
-    <ellipse cx="0" cy="${STONE_SHADOW_CY}" rx="${STONE_SHADOW_RX}" ry="${STONE_SHADOW_RY}" fill="#000" opacity="0.35"/>
-
-    <!-- stone body -->
-    <ellipse cx="0" cy="${STONE1_CY}" rx="${STONE1_RX}" ry="${STONE1_RY}" fill="#1a1a1a"/>
-    <ellipse cx="0" cy="${STONE2_CY}" rx="${STONE2_RX}" ry="${STONE2_RY}" fill="#2a2a2a"/>
-
-    <!-- running band -->
-    <ellipse cx="0" cy="${RBAND_CY}" rx="${RBAND1_RX}" ry="${RBAND1_RY}" fill="#111"/>
-    <ellipse cx="0" cy="${RBAND_CY}" rx="${RBAND2_RX}" ry="${RBAND2_RY}" fill="#0a0a0a"/>
-
-    <!-- top highlight -->
-    <ellipse cx="${HL_CX}" cy="${HL_CY}" rx="${HL_RX}" ry="${HL_RY}" fill="#ffffff" opacity="0.10" filter="url(#soft)"/>
-
-    <!-- handle -->
-    <g transform="translate(0, ${HANDLE_DY})">
-      <rect x="${H_RECT_X}" y="${H_RECT_Y}" width="${H_RECT_W}" height="${H_RECT_H}" rx="${H_RECT_RX}" fill="#c8102e"/>
-      <rect x="${H_STEM_X}" y="${H_STEM_Y}" width="${H_STEM_W}" height="${H_STEM_H}" rx="${H_STEM_RX}" fill="#a20e25"/>
-      <ellipse cx="0" cy="${H_TOP_CY}" rx="${H_TOP_RX}" ry="${H_TOP_RY}" fill="#e21a3b"/>
-      <ellipse cx="${H_HI_CX}" cy="${H_HI_CY}" rx="${H_HI_RX}" ry="${H_HI_RY}" fill="#ffffff" opacity="0.18"/>
-    </g>
-  </g>
-
-  <!-- Text -->
-  <g text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif">
-    <text x="${STONE_TX}" y="${TEXT_TITLE_Y}" font-size="${FONT_TITLE}" fill="#ffffff" font-weight="700">${TITLE}</text>
-    <text x="${STONE_TX}" y="${TEXT_SUB_Y}" font-size="${FONT_SUB}" fill="#c8d7ff" opacity="0.95">${SUBTITLE}</text>
-  </g>
-</svg>
-EOF
-
 if command -v rsvg-convert >/dev/null 2>&1; then
-  rsvg-convert -w "${SPLASH_W}" -h "${SPLASH_H}" "${THEME_DIR}/splash.svg" -o "${THEME_DIR}/splash.png"
+  rsvg-convert --keep-aspect-ratio -b black -w "${SPLASH_W}" -h "${SPLASH_H}" \
+    "${THEME_DIR}/splash.svg" -o "${THEME_DIR}/splash.png"
 else
   echo "WARNING: rsvg-convert not found; splash image will not be generated."
 fi

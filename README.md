@@ -216,7 +216,7 @@ Enable it with a custom Plymouth theme:
 sudo ./setup/setup_splash.sh
 ```
 
-The design is `setup/splash.svg` (800x480 viewBox). The script renders it to a PNG at the
+The design is `setup/splash.svg` (1600x900 viewBox, 16:9). The script renders it to a PNG at the
 detected framebuffer resolution, keeping the aspect ratio. If you switch displays, re-run
 the script so the image is regenerated at the new resolution.
 

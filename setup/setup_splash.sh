@@ -37,7 +37,7 @@ EOF
 
 echo "[3/5] Rendering splash image..."
 
-# The design lives in setup/splash.svg (800x480 viewBox). It is scaled to the
+# The design lives in setup/splash.svg (1600x900 viewBox, 16:9). It is scaled to the
 # detected framebuffer size, keeping its aspect ratio; Plymouth centres it on black.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 install -m 0644 "${SCRIPT_DIR}/splash.svg" "${THEME_DIR}/splash.svg"

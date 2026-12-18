@@ -18,7 +18,7 @@ import logging
 import threading
 import subprocess
 from collections import deque
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
 from contextlib import asynccontextmanager
@@ -52,6 +52,8 @@ ESPEAK = '/usr/bin/espeak-ng'
 AUTO_REARM_MAX_S = 30 * 60
 # A beam blocked for longer than this is not a passing stone: misaligned or obstructed.
 BEAM_STUCK_AFTER_S = 3.0
+# A browser may correct our clock only if it differs by more than this (see sync_clock).
+CLOCK_SYNC_MIN_DIFF_S = 120.0
 PING_INTERVAL_S = 5.0
 
 # Logging
@@ -97,6 +99,10 @@ class SettingsUpdate(BaseModel):
     auto_rearm_enabled: Optional[bool] = None
     auto_rearm_after_s: Optional[float] = None
     two_way_enabled: Optional[bool] = None
+
+
+class ClockUpdate(BaseModel):
+    epoch_ms: int = Field(gt=0)
 
 
 class VolumeUpdate(BaseModel):
@@ -155,7 +161,18 @@ class StoneTimerServer:
         self.core = TimingCore(
             max_history=int(server_cfg.get('max_history', 100)),
             history=self._load_history(),
+            now=self.now,
         )
+        # The Pi has no battery-backed clock: without internet it starts at the time
+        # it was last shut down. A phone that connects can supply the real time
+        # (see sync_clock). Stored as (epoch, monotonic) at the moment of the sync.
+        self._clock_base: Optional[tuple[float, float]] = None
+        self._chrony_warned = False
+        # Records with a higher id were made in this run of the server, i.e. with
+        # the uncorrected clock, and are shifted when a phone corrects it.
+        self._last_id_at_start = max((r.id for r in self.core.history), default=0)
+        # Auto-rearm countdown shown in the UI: (monotonic deadline, record id)
+        self._rearm_deadline: Optional[tuple[float, Optional[int]]] = None
 
         self.websocket_clients: list[WebSocket] = []
         self._loop = None  # Event loop reference, set when the server starts
@@ -212,6 +229,61 @@ class StoneTimerServer:
             raise FileNotFoundError(f"Config file missing: {config_path}")
         with open(config_path, 'r') as f:
             return yaml.safe_load(f)
+
+    # --- clock ----------------------------------------------------------
+
+    def epoch(self) -> float:
+        """Wall-clock time for display purposes (not used for timing stones)."""
+        base = self._clock_base
+        if base is None:
+            return time.time()
+        return base[0] + (time.monotonic() - base[1])
+
+    def now(self) -> datetime:
+        return datetime.fromtimestamp(self.epoch())
+
+    def _system_clock_trusted(self) -> bool:
+        """True if chrony follows a real time source (or we can't tell).
+
+        On its own Wi-Fi the Pi 4 serves its local clock at stratum 10
+        ('local stratum 10' in chrony.conf), which is exactly the case where the
+        date may be wrong.
+        """
+        try:
+            # The systemd unit has a minimal PATH; _tts_env() adds the usual directories.
+            out = subprocess.run(['chronyc', '-c', 'tracking'], capture_output=True, text=True,
+                                 timeout=3, env=self._tts_env())
+            stratum = int(out.stdout.strip().split(',')[2])
+        except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+            if not self._chrony_warned:
+                self._chrony_warned = True
+                logger.warning(f"Could not ask chrony about the clock ({e!r}); assuming it is right")
+            return True
+        return 1 <= stratum < 10
+
+    def sync_clock(self, client_epoch: float) -> bool:
+        """Take the time of day from a browser if our own clock can't be right.
+
+        Only ever moves the clock forward (a Pi without a clock battery is behind,
+        never ahead) and only while chrony has no real source. Affects the
+        timestamps shown in the history, never the measured times.
+        """
+        diff = client_epoch - self.epoch()
+        if diff < CLOCK_SYNC_MIN_DIFF_S or self._system_clock_trusted():
+            return False
+        with self._lock:
+            self._clock_base = (client_epoch, time.monotonic())
+            shift = timedelta(seconds=diff)
+            for record in self.core.history:
+                if record.id > self._last_id_at_start:
+                    record.timestamp += shift
+            for session in (self.core.session, self.core.previous):
+                if session is not None and session.started_at is not None:
+                    session.started_at += shift
+        logger.info(f"Clock corrected by {diff:.0f} s from a connected browser")
+        self._history_changed()
+        self.broadcast_state()
+        return True
 
     # --- GPIO -----------------------------------------------------------
 
@@ -378,8 +450,10 @@ class StoneTimerServer:
         with self._lock:
             meta = self.sensor_last_seen.setdefault(device_id, {
                 'offsets_ms': deque(maxlen=6), 'beam_blocked': None, 'beam_since': None,
-                'reports_beam': False,
+                'reports_beam': False, 'heartbeat': False,
             })
+            if source == 'heartbeat':
+                meta['heartbeat'] = True
             # A trigger only tells us the beam broke. Unless the sensor also reports
             # when it is restored (older sensor software and the simulator don't),
             # we'd show it as blocked forever.
@@ -431,7 +505,7 @@ class StoneTimerServer:
         now = time.time()
         # Always show these three sensors in the UI; hog_close is local on the Pi 4.
         sensors = [
-            {'device_id': 'tee', 'label': 'Tee'},
+            {'device_id': 'tee', 'label': 'Back'},
             {'device_id': 'hog_close', 'label': 'Hog near'},
             {'device_id': 'hog_far', 'label': 'Hog far'},
         ]
@@ -442,8 +516,13 @@ class StoneTimerServer:
                 device_id = s['device_id']
                 meta = self.sensor_last_seen.get(device_id)
 
-                if meta is None:
-                    # Local hog_close doesn't send heartbeats; show it as "local" (neutral).
+                # hog_close is wired to this machine and sends no heartbeats; show it
+                # as "local" (neutral). A stray or simulated UDP trigger in its name
+                # must not make it look like a remote sensor that went offline.
+                is_local = device_id == 'hog_close' and (
+                    getattr(self, 'sensor_button', None) is not None
+                    or meta is None or not meta.get('heartbeat'))
+                if meta is None or is_local:
                     local = device_id == 'hog_close'
                     blocked = self.local_beam['blocked'] if local else None
                     since = self.local_beam['since'] if local else None
@@ -586,7 +665,15 @@ class StoneTimerServer:
 
     def get_state(self) -> dict:
         with self._lock:
-            return self.core.state_dict()
+            state = self.core.state_dict()
+            remaining = None
+            deadline = self._rearm_deadline
+            if (deadline is not None and self.core.state == SystemState.COMPLETED
+                    and self.core.session.record_id == deadline[1]):
+                remaining = round(max(0.0, deadline[0] - time.monotonic()), 1)
+            # Seconds until the automatic rearm, None if none is pending.
+            state['auto_rearm_in_s'] = remaining
+            return state
 
     def get_session(self) -> dict:
         with self._lock:
@@ -618,6 +705,8 @@ class StoneTimerServer:
             self._timers[name] = future
 
     def _cancel_timer(self, name: str) -> None:
+        if name == 'auto_rearm':
+            self._rearm_deadline = None
         future = self._timers.pop(name, None)
         if future is not None and not future.done():
             future.cancel()
@@ -637,7 +726,10 @@ class StoneTimerServer:
         """The stone passed the last sensor, or isn't going to."""
         settings = self.settings
         if settings.auto_rearm_enabled:
-            self._start_timer('auto_rearm', float(settings.auto_rearm_after_s), self._auto_rearm, record_id)
+            delay_s = float(settings.auto_rearm_after_s)
+            self._start_timer('auto_rearm', delay_s, self._auto_rearm, record_id)
+            self._rearm_deadline = (time.monotonic() + delay_s, record_id)
+            self.broadcast_state()  # with the countdown
 
     def _auto_rearm(self, record_id: Optional[int]) -> None:
         # Only if that run is still the one on screen and nobody rearmed meanwhile.
@@ -816,6 +908,12 @@ class StoneTimerServer:
             self.core.two_way = self.settings.two_way_enabled
         payload = self._save_settings()
         logger.info(f"Settings updated: {payload}")
+        # A countdown that is already running follows the new delay (or stops).
+        pending = self._rearm_deadline
+        if pending is not None and ('auto_rearm_enabled' in changes or 'auto_rearm_after_s' in changes):
+            self._cancel_timer('auto_rearm')
+            self._run_finished(pending[1])
+            self.broadcast_state()
         return payload
 
     def _save_settings(self) -> dict:
@@ -954,7 +1052,7 @@ class StoneTimerServer:
                     await self._send_to_all(json.dumps({'type': 'sensors', 'data': status}))
                 if time.monotonic() - last_ping >= PING_INTERVAL_S:
                     last_ping = time.monotonic()
-                    await self._send_to_all(json.dumps({'type': 'ping'}))
+                    await self._send_to_all(json.dumps({'type': 'ping', 'time': self.epoch()}))
             except Exception:
                 logger.exception("Sensor watch failed")
             await asyncio.sleep(interval_s)
@@ -1007,7 +1105,7 @@ def create_app(server: StoneTimerServer) -> FastAPI:
 
     @app.get("/api/times.csv")
     async def get_times_csv():
-        filename = f"stonetimer-{datetime.now():%Y%m%d-%H%M}.csv"
+        filename = f"stonetimer-{server.now():%Y%m%d-%H%M}.csv"
         return Response(
             content=server.history_csv(),
             media_type="text/csv",
@@ -1037,6 +1135,11 @@ def create_app(server: StoneTimerServer) -> FastAPI:
         return {"success": True, "settings": server.update_settings(update)}
 
     # Sync handlers: amixer is a blocking subprocess, so run these in the threadpool.
+    @app.post("/api/clock")
+    async def sync_clock(update: ClockUpdate):
+        accepted = await asyncio.to_thread(server.sync_clock, update.epoch_ms / 1000)
+        return {"accepted": accepted, "time": server.epoch()}
+
     @app.get("/api/speaker")
     def get_speaker():
         volume = server.get_speaker_volume()

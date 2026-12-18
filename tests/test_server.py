@@ -3,6 +3,7 @@
 import json
 import socket
 import time
+from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -700,3 +701,108 @@ def test_websocket_ping(client, server, monkeypatch):
                 break
         else:
             raise AssertionError('no ping')
+
+
+# --- local sensor status ---
+
+def test_udp_trigger_for_the_local_sensor_does_not_make_it_offline(server, monkeypatch):
+    # The simulator (or a stray packet) can send triggers as hog_close. It never
+    # sends heartbeats, so it must not turn into a remote sensor that timed out.
+    server._handle_datagram(datagram(type='trigger', device_id='hog_close', timestamp_ns=T0), ADDR, T0)
+    now = time.time()
+    monkeypatch.setattr(main.time, 'time', lambda: now + server.sensor_timeout_s + 5)
+    assert sensor(server, 'hog_close')['status'] == 'local'
+
+
+def test_first_sensor_is_labelled_back(server):
+    assert sensor(server, 'tee')['label'] == 'Back'
+
+
+# --- auto-rearm countdown ---
+
+def test_state_has_rearm_countdown_only_while_one_is_pending(client, server):
+    assert client.get('/api/status').json()['auto_rearm_in_s'] is None
+    server.update_settings(main.SettingsUpdate(auto_rearm_enabled=True, auto_rearm_after_s=30))
+    server.arm()
+    run_stone(server, hog_hog_s=10.0)
+    remaining = client.get('/api/status').json()['auto_rearm_in_s']
+    assert 25 < remaining <= 30
+    server.arm()
+    assert client.get('/api/status').json()['auto_rearm_in_s'] is None
+
+
+def test_no_rearm_countdown_when_disabled(client, server):
+    server.arm()
+    run_stone(server, hog_hog_s=10.0)
+    assert client.get('/api/status').json()['auto_rearm_in_s'] is None
+
+
+# --- clock correction from a browser ---
+
+def test_browser_can_correct_an_untrusted_clock(client, server, monkeypatch):
+    monkeypatch.setattr(server, '_system_clock_trusted', lambda: False)
+    server.arm()
+    run_stone(server, hog_hog_s=10.0)
+    before = datetime.fromisoformat(client.get('/api/times').json()[0]['timestamp'])
+
+    real = time.time() + 86400 * 300   # the Pi is 300 days behind
+    response = client.post('/api/clock', json={'epoch_ms': int(real * 1000)}).json()
+    assert response['accepted'] is True
+    assert abs(server.epoch() - real) < 5
+    # The run made before the correction is moved along; later ones use the new clock.
+    after = datetime.fromisoformat(client.get('/api/times').json()[0]['timestamp'])
+    assert abs((after - before).total_seconds() - 86400 * 300) < 5
+    server.arm()
+    run_stone(server, hog_hog_s=10.0, start=T0 + 60_000_000_000)
+    newest = datetime.fromisoformat(client.get('/api/times').json()[0]['timestamp'])
+    assert abs(newest.timestamp() - real) < 5
+
+
+def test_clock_correction_leaves_records_from_earlier_sessions_alone(tmp_path, monkeypatch):
+    first = main.StoneTimerServer(config=make_config(), data_dir=tmp_path)
+    first.arm()
+    run_stone(first, hog_hog_s=10.0)
+    old = first.get_history()[0]['timestamp']
+
+    second = main.StoneTimerServer(config=make_config(), data_dir=tmp_path)
+    monkeypatch.setattr(second, '_system_clock_trusted', lambda: False)
+    assert second.sync_clock(time.time() + 86400) is True
+    assert second.get_history()[0]['timestamp'] == old
+
+
+@pytest.mark.parametrize('trusted, ahead_s, accepted', [
+    (True, 86400, False),    # chrony follows a real time source
+    (False, 30, False),      # close enough already
+    (False, -86400, False),  # a phone that is behind us is the one that is wrong
+])
+def test_clock_correction_is_refused(client, server, monkeypatch, trusted, ahead_s, accepted):
+    monkeypatch.setattr(server, '_system_clock_trusted', lambda: trusted)
+    response = client.post('/api/clock', json={'epoch_ms': int((time.time() + ahead_s) * 1000)}).json()
+    assert response['accepted'] is accepted
+    assert abs(server.epoch() - time.time()) < 5
+
+
+def test_clock_is_trusted_when_chrony_cannot_be_asked(server, monkeypatch):
+    def missing(*args, **kwargs):
+        raise FileNotFoundError('chronyc')
+    monkeypatch.setattr(main.subprocess, 'run', missing)
+    assert server._system_clock_trusted() is True
+
+
+@pytest.mark.parametrize('stratum, trusted', [(3, True), (10, False), (0, False)])
+def test_clock_trust_follows_chrony_stratum(server, monkeypatch, stratum, trusted):
+    class Result:
+        stdout = f'C0A80001,192.168.0.1,{stratum},1700000000.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,Normal\n'
+    monkeypatch.setattr(main.subprocess, 'run', lambda *a, **k: Result())
+    assert server._system_clock_trusted() is trusted
+
+
+def test_changing_the_delay_restarts_a_running_countdown(client, server):
+    server.update_settings(main.SettingsUpdate(auto_rearm_enabled=True, auto_rearm_after_s=120))
+    server.arm()
+    run_stone(server, hog_hog_s=10.0)
+    client.post('/api/settings', json={'auto_rearm_after_s': 10})
+    assert 5 < client.get('/api/status').json()['auto_rearm_in_s'] <= 10
+    client.post('/api/settings', json={'auto_rearm_enabled': False})
+    assert client.get('/api/status').json()['auto_rearm_in_s'] is None
+    assert server.state.value == 'completed'

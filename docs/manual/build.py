@@ -64,7 +64,8 @@ def diagram(t: dict) -> str:
 
 def _diagram(t: dict) -> str:
     # Sheet seen from above; stones travel left to right.
-    tee, hog1, hog2 = 150, 300, 760
+    # The first sensor sits on the back line, at the back edge of the house.
+    house, back, hog1, hog2 = 150, 100, 300, 760
     def unit(x, label, main=False):
         box = (
             f'<rect x="{x-16}" y="12" width="32" height="20" rx="3" class="main"/>'
@@ -80,17 +81,17 @@ def _diagram(t: dict) -> str:
     return f'''
 <svg class="diagram" viewBox="0 0 900 192" font-family="Noto Sans, DejaVu Sans, sans-serif" xmlns="http://www.w3.org/2000/svg">
   <rect x="20" y="40" width="860" height="110" class="ice"/>
-  <circle cx="{tee}" cy="95" r="50" class="ring"/>
-  <circle cx="{tee}" cy="95" r="32" class="ring"/>
-  <circle cx="{tee}" cy="95" r="14" class="ring"/>
+  <circle cx="{house}" cy="95" r="50" class="ring"/>
+  <circle cx="{house}" cy="95" r="32" class="ring"/>
+  <circle cx="{house}" cy="95" r="14" class="ring"/>
   <rect x="40" y="89" width="10" height="12" class="hack"/>
-  {unit(tee, t["d_tee"])}
+  {unit(back, t["d_tee"])}
   {unit(hog1, t["d_hog1"], main=True)}
   {unit(hog2, t["d_hog2"])}
   <line x1="380" y1="95" x2="680" y2="95" class="arrow"/>
   <path d="M680 95 l-14 -7 v14 z" class="arrowhead"/>
   <text x="530" y="85" class="note">{t["d_dir"]}</text>
-  <text x="{(tee+hog1)//2}" y="128" class="split">Tee-Hog</text>
+  <text x="{(back+hog1)//2 + 30}" y="128" class="split">Back-Hog</text>
   <text x="{(hog1+hog2)//2}" y="128" class="split">Hog-Hog</text>
   <g transform="translate(400 0)">
     <rect x="0" y="1" width="22" height="13" rx="3" class="main"/><text x="29" y="12" class="key">{t["k_main"]}</text>
@@ -105,17 +106,17 @@ SV = dict(
     lang="sv",
     title="Stone Timer",
     sub="Snabbguide – tidtagning av curlingstenar",
-    intro="Mäter tiden från tee-linjen till närmaste hoglinje (Tee-Hog) och mellan hoglinjerna (Hog-Hog). "
+    intro="Mäter tiden från backlinjen till närmaste hoglinje (Back-Hog) och mellan hoglinjerna (Hog-Hog). "
           "Tiderna visas på skärmen, läses upp i högtalaren och kan följas i mobilen.",
-    d_tee="Tee-linje", d_hog1="Hoglinje (nära)", d_hog2="Hoglinje (bortre)", d_dir="Stenens riktning",
+    d_tee="Backlinje", d_hog1="Hoglinje (nära)", d_hog2="Hoglinje (bortre)", d_dir="Stenens riktning",
     k_main="Huvudenhet med skärm", k_sensor="Sensorenhet", k_laser="Laser", k_beam="Laserstråle",
     h1="1. Ställ upp",
     s1=[
-        "Ställ <b>huvudenheten</b> (med skärm) vid närmaste hoglinjen och sensorenheterna vid <b>tee-linjen</b> och <b>bortre hoglinjen</b>. Enheterna är märkta.",
+        "Ställ <b>huvudenheten</b> (med skärm) vid närmaste hoglinjen och sensorenheterna vid <b>backlinjen</b> och <b>bortre hoglinjen</b>. Enheterna är märkta.",
         "Ställ en <b>laser</b> mitt emot varje enhet, på andra sidan banan, så att strålen går längs linjen.",
         "Koppla in strömmen. <b>Starta huvudenheten först</b> – den skapar det wifi som sensorerna ansluter till. Vänta ett par minuter.",
-        "Rikta lasrarna: tryck på kugghjulet ⚙ och <b>Sensor alignment</b>. Flytta lasern tills alla tre visar att strålen träffar. Strålen ska gå så lågt att stenen bryter den.",
-        "Klart när de två prickarna uppe till höger på skärmen är <b>gröna</b> och inga varningar visas.",
+        "Rikta lasrarna: tryck på de två prickarna uppe till höger på skärmen (<b>Sensor alignment</b>). Flytta lasern tills alla tre visar <b>Beam OK</b>. Strålen ska gå så lågt att stenen bryter den.",
+        "Klart när prickarna är <b>gröna</b>, skärmen visar <b>READY</b> och inga varningar syns.",
     ],
     h2="2. Mobilen (valfritt)",
     s2="Ingen app behövs – tiderna visas på en webbsida. Skanna koderna med mobilens kamera, i tur och ordning.",
@@ -126,14 +127,14 @@ SV = dict(
     h3="3. Ta tid",
     s3=[
         "Tryck <b>Rearm</b>. När det står <b>READY</b> (grönt) är systemet redo.",
-        "Lägg stenen. Mätningen startar när stenen passerar tee-linjen (<b>MEASURING</b>).",
-        "<b>Tee-Hog</b> visas direkt vid hoglinjen, <b>Hog-Hog</b> när stenen passerat bortre hoglinjen. Stannar stenen innan dess avslutas mätningen av sig själv.",
-        "Tryck <b>Rearm</b> inför nästa sten, eller slå på <b>Rearm automatically after each stone</b> under ⚙.",
+        "Lägg stenen. Mätningen startar när stenen passerar backlinjen (<b>MEASURING</b>).",
+        "<b>Back-Hog</b> visas direkt vid hoglinjen, <b>Hog-Hog</b> när stenen passerat bortre hoglinjen. Stannar stenen innan dess avslutas mätningen av sig själv.",
+        "Tryck <b>Rearm</b> inför nästa sten, eller slå på <b>Rearm automatically after each stone</b> under ⚙. Skärmen räknar då ner (<b>READY IN</b>).",
     ],
     tips_h="Bra att veta",
     tips=[
         "Allt som bryter en stråle räknas som en sten. Kliv över strålarna och håll borstarna undan när en mätning pågår.",
-        "Bara stenar från hacket vid tee-sensorn mäts. Stenar från andra hållet ger ingen tid.",
+        "Bara stenar från hacket vid backlinjen mäts. Stenar från andra hållet ger ingen tid.",
         "Tidigare tider finns under <b>History</b>. Ta bort en felaktig tid med ✕, eller alla med <b>Clear</b>.",
         "Röst och volym ställs in under ⚙ (<b>Voice on the timer's speaker</b>, <b>Test voice</b>).",
         "När ni är klara: dra ur strömmen på alla enheter. Tiderna sparas.",
@@ -142,10 +143,10 @@ SV = dict(
     th=("Vad du ser", "Gör så här"),
     tr=[
         ("Röd prick eller <i>”… sensor is offline”</i>", "Sensorenheten har ingen kontakt. Kontrollera strömmen och vänta två minuter. Hjälper det inte: dra ur och sätt i strömmen på den enheten."),
-        ("<i>”… beam is blocked”</i>", "Lasern träffar inte sensorn, eller något står i vägen. Rikta om under ⚙ → <b>Sensor alignment</b>."),
-        ("Orange prick eller <i>”… clock is out of sync”</i>", "Klockorna har inte hunnit synka. Vänta några minuter efter start. Tider med ⚠ är opålitliga."),
+        ("<i>”… beam is blocked”</i>", "Lasern träffar inte sensorn, eller något står i vägen. Tryck på prickarna uppe till höger och rikta om."),
+        ("Orange prick eller <i>SYNCING CLOCKS</i>", "Klockorna har inte hunnit synka. Vänta några minuter efter start. Tider med ⚠ är opålitliga."),
         ("Ingen tid, eller bara streck", "Står det READY? Bryter stenen strålen? Kontrollera höjd och riktning på lasern."),
-        ("Mätningen startar av sig själv", "Någon gick genom strålen vid tee-linjen. Den avbryts efter några sekunder; tryck annars <b>Rearm</b>."),
+        ("Mätningen startar av sig själv", "Någon gick genom strålen vid backlinjen. Den avbryts efter några sekunder; tryck annars <b>Rearm</b>."),
         ("<i>NO CONNECTION</i> i mobilen", "Kontrollera att mobilen är kvar på wifi <b>" + WIFI_SSID + "</b> och att huvudenheten är igång."),
         ("Ingen röst", "⚙ → kryssa i <b>Voice on the timer's speaker</b>, dra upp volymen och tryck <b>Test voice on speaker</b>."),
         ("Inget hjälper", "Dra ur strömmen på alla tre enheter. Starta huvudenheten, vänta en minut, starta sedan sensorerna."),
@@ -158,17 +159,17 @@ EN = dict(
     lang="en",
     title="Stone Timer",
     sub="Quick guide – timing curling stones",
-    intro="Measures the time from the tee line to the near hog line (Tee-Hog) and between the hog lines (Hog-Hog). "
+    intro="Measures the time from the back line to the near hog line (Back-Hog) and between the hog lines (Hog-Hog). "
           "Times are shown on the screen, read out on the speaker and can be followed on a phone.",
-    d_tee="Tee line", d_hog1="Hog line (near)", d_hog2="Hog line (far)", d_dir="Direction of play",
+    d_tee="Back line", d_hog1="Hog line (near)", d_hog2="Hog line (far)", d_dir="Direction of play",
     k_main="Main unit with screen", k_sensor="Sensor unit", k_laser="Laser", k_beam="Laser beam",
     h1="1. Set up",
     s1=[
-        "Put the <b>main unit</b> (with the screen) at the near hog line and the sensor units at the <b>tee line</b> and the <b>far hog line</b>. The units are labelled.",
+        "Put the <b>main unit</b> (with the screen) at the near hog line and the sensor units at the <b>back line</b> and the <b>far hog line</b>. The units are labelled.",
         "Put a <b>laser</b> opposite each unit, on the other side of the sheet, so the beam runs along the line.",
         "Connect power. <b>Start the main unit first</b>: it creates the Wi-Fi the sensors connect to. Wait a couple of minutes.",
-        "Aim the lasers: tap the gear ⚙ and <b>Sensor alignment</b>. Move each laser until all three show the beam hitting. Keep the beam low enough for a stone to break it.",
-        "You are done when the two dots at the top right of the screen are <b>green</b> and no warnings are shown.",
+        "Aim the lasers: tap the two dots at the top right of the screen (<b>Sensor alignment</b>). Move each laser until all three show <b>Beam OK</b>. Keep the beam low enough for a stone to break it.",
+        "You are done when the dots are <b>green</b>, the screen says <b>READY</b> and no warnings are shown.",
     ],
     h2="2. Phone (optional)",
     s2="No app is needed: the times are shown on a web page. Scan the codes with the phone camera, in order.",
@@ -179,14 +180,14 @@ EN = dict(
     h3="3. Time a stone",
     s3=[
         "Tap <b>Rearm</b>. When it says <b>READY</b> (green) the system is waiting for a stone.",
-        "Throw. Timing starts when the stone crosses the tee line (<b>MEASURING</b>).",
-        "<b>Tee-Hog</b> appears at the hog line, <b>Hog-Hog</b> when the stone has passed the far hog line. If the stone stops short, the measurement ends by itself.",
-        "Tap <b>Rearm</b> before the next stone, or turn on <b>Rearm automatically after each stone</b> under ⚙.",
+        "Throw. Timing starts when the stone crosses the back line (<b>MEASURING</b>).",
+        "<b>Back-Hog</b> appears at the hog line, <b>Hog-Hog</b> when the stone has passed the far hog line. If the stone stops short, the measurement ends by itself.",
+        "Tap <b>Rearm</b> before the next stone, or turn on <b>Rearm automatically after each stone</b> under ⚙. The screen then counts down (<b>READY IN</b>).",
     ],
     tips_h="Good to know",
     tips=[
         "Anything that breaks a beam counts as a stone. Step over the beams and keep brooms clear while a measurement is running.",
-        "Only stones thrown from the hack by the tee sensor are timed. Stones from the other end give no time.",
+        "Only stones thrown from the hack by the back line are timed. Stones from the other end give no time.",
         "Earlier times are under <b>History</b>. Remove a bad time with ✕, or all of them with <b>Clear</b>.",
         "Voice and volume are under ⚙ (<b>Voice on the timer's speaker</b>, <b>Test voice</b>).",
         "When you are finished, unplug all the units. The times are saved.",
@@ -195,10 +196,10 @@ EN = dict(
     th=("What you see", "What to do"),
     tr=[
         ("Red dot or <i>“… sensor is offline”</i>", "That sensor unit is not connected. Check its power and wait two minutes. If that does not help, unplug it and plug it in again."),
-        ("<i>“… beam is blocked”</i>", "The laser is not hitting the sensor, or something is in the way. Re-aim under ⚙ → <b>Sensor alignment</b>."),
-        ("Orange dot or <i>“… clock is out of sync”</i>", "The clocks have not synchronised yet. Wait a few minutes after start-up. Times marked ⚠ are unreliable."),
+        ("<i>“… beam is blocked”</i>", "The laser is not hitting the sensor, or something is in the way. Tap the dots at the top right and re-aim."),
+        ("Orange dot or <i>SYNCING CLOCKS</i>", "The clocks have not synchronised yet. Wait a few minutes after start-up. Times marked ⚠ are unreliable."),
         ("No time, or only dashes", "Does it say READY? Does the stone break the beam? Check the height and aim of the laser."),
-        ("Timing starts by itself", "Someone walked through the tee line beam. It cancels after a few seconds; otherwise tap <b>Rearm</b>."),
+        ("Timing starts by itself", "Someone walked through the back line beam. It cancels after a few seconds; otherwise tap <b>Rearm</b>."),
         ("<i>NO CONNECTION</i> on the phone", "Check that the phone is still on the <b>" + WIFI_SSID + "</b> Wi-Fi and that the main unit is running."),
         ("No voice", "⚙ → tick <b>Voice on the timer's speaker</b>, raise the volume and tap <b>Test voice on speaker</b>."),
         ("Nothing helps", "Unplug all three units. Start the main unit, wait a minute, then start the sensors."),

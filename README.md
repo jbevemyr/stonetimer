@@ -893,9 +893,11 @@ Get current status.
     "has_hog_close": true,
     "has_hog_far": true,
     "started_at": "2024-12-11T18:52:25.678901"
-  }
+  },
+  "auto_rearm_in_s": 2.4
 }
 ```
+`auto_rearm_in_s` is the time left until the automatic rearm, or `null` if none is pending.
 
 ### GET /api/sensors
 Sensor liveness and clock status. `clock_offset_ms` is estimated from heartbeats
@@ -906,7 +908,7 @@ exceeds `clock_skew_warn_ms`, which means times involving that sensor are unreli
   "timeout_s": 12.0,
   "clock_skew_warn_ms": 25.0,
   "sensors": [
-    {"device_id": "tee", "label": "Tee", "status": "online", "last_seen_s_ago": 1.3,
+    {"device_id": "tee", "label": "Back", "status": "online", "last_seen_s_ago": 1.3,
      "ip": "192.168.50.11", "source": "heartbeat", "clock_offset_ms": 1.8, "clock_ok": true},
     {"device_id": "hog_close", "label": "Hog near", "status": "local", "...": null},
     {"device_id": "hog_far", "label": "Hog far", "status": "offline", "...": null}
@@ -933,6 +935,13 @@ own speaker only: voice in a browser or the iPhone app is a per-device switch.
 With `auto_rearm_enabled` the timer arms itself again `auto_rearm_after_s` seconds
 after a stone is done: after it passed the far hog line, or after `hog_far_timeout_s`
 (default 25 s) without it getting there. `speaker_volume` is set through `/api/speaker`.
+
+### POST /api/clock
+`{"epoch_ms": 1797590000000}` offers the browser's time of day. The Pi has no clock battery, so
+on its own Wi-Fi (no internet) it starts at the time it was last shut down. The web UI on a phone
+sends this when the server's clock is more than two minutes behind. The server accepts it only
+while chrony has no real time source, and only moves forward. It affects the timestamps shown in
+the history and CSV, never the measured times. Response: `{"accepted": true, "time": ...}`.
 
 ### GET /api/speaker, POST /api/speaker, POST /api/speaker/test
 Speaker volume in percent via `amixer` (`{"available": true, "volume": 70}`; POST
@@ -986,7 +995,7 @@ pushes a new one whenever that data changes:
 {"type": "history", "data": [...]}      // same shape as GET /api/times
 {"type": "sensors", "data": {...}}      // same shape as GET /api/sensors
 {"type": "settings", "data": {...}}     // same shape as GET /api/settings
-{"type": "ping"}                        // every 5 s, so clients can detect a dead link
+{"type": "ping", "time": 1797590000.1} // every 5 s, so clients can detect a dead link; `time` is the server clock (epoch s)
 ```
 `state_update` also carries `previous`: the last run that produced a time (same
 shape as `session`, or `null`). Clients keep showing it after a rearm until the

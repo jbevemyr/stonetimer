@@ -107,6 +107,11 @@
         .state-pill.measuring { background: #0a84ff; color: #fff; animation: pulse 0.8s infinite; }
         .state-pill.completed { background: #3a3a40; color: #f2f2f2; }
         .state-pill.offline { background: #ff3b30; color: #fff; }
+        .state-pill.syncing { background: #ff9500; color: #000; }
+        /* Longer texts (countdown, syncing) must still fit next to the logo on a phone */
+        .state-pill.long { font-size: 1.05rem; letter-spacing: 0.04em; }
+        /* On a phone the status needs the room more than the name does */
+        @media (max-width: 480px) { .logo-text { display: none; } }
 
         @keyframes pulse {
             0%, 100% { opacity: 1; }
@@ -136,11 +141,23 @@
         body.disconnected .history-section { opacity: 0.35; }
 
         /* Sensor liveness dots (tee / hog_far) */
+        /* A button: on the timer's own screen, tapping the dots opens sensor alignment */
         .sensor-dots {
             display: flex;
             gap: 8px;
             align-items: center;
+            align-self: stretch;
+            min-height: 36px;
+            padding: 0 8px;
+            margin: 0 -4px;
+            border: none;
+            border-radius: 10px;
+            background: none;
+            cursor: pointer;
         }
+        .kiosk .sensor-dots:active { background: #1c1c1f; }
+        html:not(.kiosk) .sensor-dots { cursor: default; }
+        .kiosk .not-kiosk { display: none !important; }
         .sensor-dot {
             width: 12px;
             height: 12px;
@@ -469,7 +486,7 @@
             font-family: 'SF Mono', 'Menlo', monospace;
         }
 
-        /* The Hog-Tee column only exists for stones timed from the far end */
+        /* The Hog-Back column only exists for stones timed from the far end */
         .history-table:not(.has-reverse) .hog-tee-col { display: none; }
 
         .history-table .suspect {
@@ -488,13 +505,13 @@
         }
 
         .btn-delete {
-            width: 36px;
-            height: 36px;
+            width: 44px;
+            height: 44px;
             border: none;
             border-radius: 8px;
             background: none;
-            color: #6e6e76;
-            font-size: 1.2rem;
+            color: #8e8e96;
+            font-size: 1.6rem;
             line-height: 1;
             cursor: pointer;
         }
@@ -541,11 +558,51 @@
             border-radius: 16px;
             padding: 20px;
             width: 90%;
-            max-width: 340px;
+            max-width: 360px;
             max-height: 94vh;
-            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
             box-shadow: 0 10px 40px rgba(0,0,0,0.2);
         }
+        /* Only the middle scrolls: the title and Save stay in view on a small screen */
+        .modal-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            margin: 0 -8px;
+            padding: 0 8px;
+        }
+        .modal-footer { flex: none; padding-top: 12px; }
+        .modal h2 { flex: none; }
+        .setting-heading {
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #8e8e96;
+            margin: 4px 0 2px;
+        }
+        .btn-step {
+            flex: none;
+            width: 44px;
+            height: 40px;
+            border: 1px solid #2c2c31;
+            border-radius: 10px;
+            background: #0c0e13;
+            color: #f2f2f2;
+            font-family: inherit;
+            font-size: 1.3rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+        .btn-step:active { background: #1c1c1f; }
+        .btn-step:disabled { opacity: 0.5; }
+        .setting-row .stepper { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+        .setting-row .stepper input[type="number"] { margin-left: 0; width: 64px; text-align: center; }
+        /* The +/- buttons replace the browser's tiny spinner arrows */
+        .setting-row .stepper input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+        .setting-row .stepper input::-webkit-outer-spin-button,
+        .setting-row .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
         .modal h2 {
             font-size: 1.2rem;
@@ -691,10 +748,10 @@
                 <span class="logo-text">Stone Timer</span>
             </div>
             <div class="state-pill" id="state-pill">CONNECTING</div>
-            <div class="sensor-dots" title="Sensor status">
-                <div class="sensor-dot" id="sensor-tee" title="Tee"></div>
-                <div class="sensor-dot" id="sensor-hog_far" title="Hog far"></div>
-            </div>
+            <button class="sensor-dots" type="button" onclick="dotsTapped()" title="Sensor status" aria-label="Sensor status">
+                <span class="sensor-dot" id="sensor-tee" title="Back"></span>
+                <span class="sensor-dot" id="sensor-hog_far" title="Hog far"></span>
+            </button>
             <button class="btn-settings" onclick="openSettings()" title="Settings">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="3"></circle>
@@ -708,7 +765,7 @@
         <div class="main-row">
             <div class="time-cards">
                 <div class="time-card tee-hog" id="card-tee-hog">
-                    <div class="time-label" id="label-tee-hog">Tee-Hog</div>
+                    <div class="time-label" id="label-tee-hog">Back-Hog</div>
                     <div class="time-value waiting" id="value-tee-hog">--</div>
                     <div class="time-flag" id="flag-tee-hog"></div>
                 </div>
@@ -758,9 +815,9 @@
                     <thead>
                         <tr>
                             <th>Time</th>
-                            <th>Tee-Hog</th>
+                            <th>Back-Hog</th>
                             <th>Hog-Hog</th>
-                            <th class="hog-tee-col">Hog-Tee</th>
+                            <th class="hog-tee-col">Hog-Back</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -776,91 +833,98 @@
     <div class="modal-overlay" id="settings-modal" onclick="closeSettings(event)">
         <div class="modal" onclick="event.stopPropagation()">
             <h2>
-                ⚙️ Settings
+                Settings
                 <button class="modal-close" onclick="closeSettings()">&times;</button>
             </h2>
-
-            <div class="setting-group">
-                <label>
-                    <input type="checkbox" id="speech-enabled">
-                    Voice on the timer's speaker
-                </label>
-                <div class="setting-subgroup" id="speaker-options">
-                    <div class="setting-row" id="speaker-volume-row" style="display: none;">
-                        <span>Volume</span>
-                        <input type="range" id="speaker-volume" min="0" max="100" step="5">
-                        <span id="speaker-volume-value"></span>
-                    </div>
-                    <button class="btn-secondary" id="btn-test-speaker" type="button" onclick="testSpeaker()">
-                        Test voice on speaker
-                    </button>
+            <div class="modal-body">
+                <div class="setting-group">
+                    <button class="btn-secondary" type="button" style="margin-top: 0;" onclick="openAlignment()">Sensor alignment</button>
                 </div>
-                <label>
-                    <input type="checkbox" id="browser-speech-enabled">
-                    Voice on this device
-                </label>
-                <div class="setting-subgroup" id="browser-speech-options">
-                    <button class="btn-secondary" id="btn-unlock-speech" type="button" onclick="unlockSpeech({ announce: true })">
-                        Activate audio (mobile)
-                    </button>
-                    <div class="setting-note">
-                        Only affects this phone/browser, e.g. for headphones. iPhone/iPad often require one tap before speech works. Tap this once after enabling voice.
+                <div class="setting-group">
+                    <div class="setting-heading">Voice</div>
+                    <label>
+                        <input type="checkbox" id="speech-enabled">
+                        Voice on the timer's speaker
+                    </label>
+                    <div class="setting-subgroup" id="speaker-options">
+                        <div class="setting-row" id="speaker-volume-row" style="display: none;">
+                            <span>Volume</span>
+                            <input type="range" id="speaker-volume" min="0" max="100" step="5">
+                            <span id="speaker-volume-value"></span>
+                        </div>
+                        <button class="btn-secondary" id="btn-test-speaker" type="button" onclick="testSpeaker()">
+                            Test voice on speaker
+                        </button>
+                    </div>
+                    <label class="not-kiosk">
+                        <input type="checkbox" id="browser-speech-enabled">
+                        Voice on this device
+                    </label>
+                    <div class="setting-subgroup not-kiosk" id="browser-speech-options">
+                        <button class="btn-secondary" id="btn-unlock-speech" type="button" onclick="unlockSpeech({ announce: true })">
+                            Activate audio (mobile)
+                        </button>
+                        <div class="setting-note">
+                            Only affects this phone/browser, e.g. for headphones. iPhone/iPad often require one tap before speech works. Tap this once after enabling voice.
+                        </div>
                     </div>
                 </div>
-
-                <div class="setting-subgroup" id="speech-options">
+                <div class="setting-group" id="speech-options">
+                    <div class="setting-heading">What to announce</div>
                     <label>
                         <input type="checkbox" id="speak-ready">
-                        Say “ready to go” when armed
+                        “Ready to go” when armed
                     </label>
                     <label>
                         <input type="checkbox" id="speak-tee-hog">
-                        Announce Tee-Hog time
+                        Back-Hog time
                     </label>
                     <label>
                         <input type="checkbox" id="speak-hog-hog">
-                        Announce Hog-Hog time
+                        Hog-Hog time
                     </label>
                 </div>
-            </div>
-
-            <div class="setting-group">
-                <label>
-                    <input type="checkbox" id="auto-rearm-enabled">
-                    Rearm automatically after each stone
-                </label>
-                <div class="setting-subgroup" id="auto-rearm-options">
-                    <div class="setting-row">
-                        <span>Delay (seconds)</span>
-                        <input type="number" id="auto-rearm-seconds" min="0" max="1800" step="1" value="3">
-                    </div>
-                    <div class="setting-note">
-                        Counts from when the stone passes the far hog line, or from when Stone Timer stops waiting for it. The last time stays on screen until the next stone.
-                    </div>
-                </div>
-            </div>
-
-            <div class="setting-group">
-                <label>
-                    <input type="checkbox" id="two-way-enabled">
-                    Time stones from the far end too
-                </label>
-                <div class="setting-subgroup">
-                    <div class="setting-note">
-                        Stones thrown towards the timer give a Hog-Hog and a Hog-Tee time. There is no Tee-Hog split from that end, since it has no tee line sensor.
+                <div class="setting-group">
+                    <div class="setting-heading">Rearm</div>
+                    <label>
+                        <input type="checkbox" id="auto-rearm-enabled">
+                        Rearm automatically after each stone
+                    </label>
+                    <div class="setting-subgroup" id="auto-rearm-options">
+                        <div class="setting-row">
+                            <span>Delay (s)</span>
+                            <span class="stepper">
+                                <button class="btn-step" id="btn-rearm-less" type="button" onclick="stepAutoRearm(-1)" aria-label="Shorter delay">&minus;</button>
+                                <input type="number" id="auto-rearm-seconds" min="0" max="1800" step="1" value="3" inputmode="numeric">
+                                <button class="btn-step" id="btn-rearm-more" type="button" onclick="stepAutoRearm(1)" aria-label="Longer delay">+</button>
+                            </span>
+                        </div>
+                        <div class="setting-note">
+                            Counts from when the stone passes the far hog line, or from when Stone Timer stops waiting for it. The last time stays on screen until the next stone.
+                        </div>
                     </div>
                 </div>
+                <div class="setting-group">
+                    <div class="setting-heading">Far end</div>
+                    <label>
+                        <input type="checkbox" id="two-way-enabled">
+                        Time stones from the far end too
+                    </label>
+                    <div class="setting-subgroup">
+                        <div class="setting-note">
+                            Stones thrown towards the timer give a Hog-Hog and a Hog-Back time. There is no Back-Hog split from that end, since it has no back line sensor.
+                        </div>
+                    </div>
+                </div>
+                <div class="setting-group not-kiosk" style="margin-bottom: 0;">
+                    <a class="btn-secondary" style="margin-top: 0;" href="/api/times.csv" download>Download history (CSV)</a>
+                </div>
             </div>
-
-            <button class="btn-save" onclick="saveSettings()">Save</button>
-
-            <div class="setting-group" style="margin-top: 16px; margin-bottom: 0;">
-                <button class="btn-secondary" type="button" onclick="openAlignment()">Sensor alignment</button>
-                <a class="btn-secondary" href="/api/times.csv" download>Download history (CSV)</a>
+            <div class="modal-footer">
+                <button class="btn-save" onclick="saveSettings()">Save</button>
             </div>
         </div>
     </div>
-
     <!-- Sensor alignment -->
     <div class="modal-overlay" id="alignment-modal" onclick="closeAlignment(event)">
         <div class="modal" onclick="event.stopPropagation()">
@@ -885,6 +949,16 @@
         let lastStateData = null;
         let lastSensors = null;
         let historyVisible = true;
+
+        // The touchscreen on the timer itself loads the page from localhost. It has
+        // no use for per-device voice or file downloads, and its clock is the server's.
+        const IS_KIOSK = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) &&
+            !/[?&]kiosk=0/.test(window.location.search);
+        if (IS_KIOSK) document.documentElement.classList.add('kiosk');
+
+        // When the pending automatic rearm fires, on this device's monotonic clock.
+        let rearmAt = null;
+        let clockSyncTried = false;
 
         // If nothing arrives for this long the connection is dead, whatever the socket says.
         // The server sends a ping every 5 s.
@@ -912,6 +986,7 @@
         // rather than in the server settings (which control the timer's own speaker).
         const BROWSER_SPEECH_KEY = 'stonetimer.browserSpeech';
         function browserSpeechEnabled() {
+            if (IS_KIOSK) return false;  // the timer has its own speaker, and the option is hidden there
             try { return window.localStorage.getItem(BROWSER_SPEECH_KEY) === '1'; } catch (_) { return false; }
         }
         function setBrowserSpeechEnabled(enabled) {
@@ -1066,6 +1141,7 @@
             socket.onopen = () => {
                 console.log('WebSocket connected');
                 lastMessageAt = Date.now();
+                clockSyncTried = false;
                 setConnected(true);
             };
             socket.onmessage = (event) => {
@@ -1076,6 +1152,7 @@
                 else if (message.type === 'history') renderHistory(message.data);
                 else if (message.type === 'sensors') updateSensors(message.data);
                 else if (message.type === 'settings') applySettings(message.data);
+                else if (message.type === 'ping') offerClock(message.time);
             };
             socket.onclose = () => {
                 if (ws !== socket) return;  // already replaced
@@ -1083,6 +1160,20 @@
                 setConnected(false);
                 setTimeout(connectWebSocket, 2000);
             };
+        }
+
+        // The timer has no clock battery: on its own Wi-Fi, without internet, it starts
+        // at the time it was last shut down. A phone knows what time it is, so offer
+        // that. The server only takes it when its own clock can't be trusted.
+        function offerClock(serverEpoch) {
+            if (IS_KIOSK || clockSyncTried || typeof serverEpoch !== 'number') return;
+            if (Date.now() / 1000 - serverEpoch < 120) return;
+            clockSyncTried = true;
+            fetch('/api/clock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ epoch_ms: Date.now() })
+            }).catch(() => {});
         }
 
         // A dropped Wi-Fi link doesn't close the socket by itself; notice the silence.
@@ -1106,8 +1197,23 @@
                 pill.textContent = everConnected ? 'NO CONNECTION' : 'CONNECTING';
                 return;
             }
-            pill.className = 'state-pill ' + (currentState || '');
-            pill.textContent = STATE_LABELS[currentState] || '';
+            let cls = currentState || '';
+            let text = STATE_LABELS[currentState] || '';
+            if (currentState === 'armed' && clocksOutOfSync().length > 0) {
+                // Armed, but the times would be wrong: don't call that READY.
+                cls = 'syncing long';
+                text = 'SYNCING CLOCKS';
+            } else if (currentState === 'completed' && rearmAt !== null) {
+                const left = Math.max(0, Math.ceil((rearmAt - performance.now()) / 1000));
+                cls += ' long';
+                text = `READY IN ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+            }
+            pill.className = 'state-pill ' + cls;
+            pill.textContent = text;
+        }
+
+        function clocksOutOfSync() {
+            return (lastSensors || []).filter(s => s.status === 'online' && s.clock_ok === false);
         }
 
         function renderTime(kind, ms, { pending = false, suspect = false } = {}) {
@@ -1124,6 +1230,8 @@
             currentState = data.state;
             lastStateData = data;
             const session = data.session;
+            rearmAt = (data.state === 'completed' && typeof data.auto_rearm_in_s === 'number')
+                ? performance.now() + data.auto_rearm_in_s * 1000 : null;
 
             renderStatePill();
 
@@ -1134,7 +1242,7 @@
 
             // A stone from the far end has no tee-hog split; its second time is hog-tee.
             const reverse = shown.direction === 'reverse';
-            document.getElementById('label-tee-hog').textContent = reverse ? 'Hog-Tee' : 'Tee-Hog';
+            document.getElementById('label-tee-hog').textContent = reverse ? 'Hog-Back' : 'Back-Hog';
             renderTime('tee-hog', reverse ? shown.hog_to_tee_ms : shown.tee_to_hog_close_ms, {
                 pending: !!shown.waiting_for_tee,
                 suspect: shown.tee_hog_suspect
@@ -1316,6 +1424,7 @@
                 }
                 el.title = title;
             }
+            renderStatePill();
             renderAlerts();
             renderAlignment();
         }
@@ -1328,13 +1437,15 @@
                     alerts.push({ error: true, text: 'No connection to the timer. Reconnecting… Times shown may be out of date.' });
                 }
             } else if (lastSensors) {
+                const unsynced = clocksOutOfSync().map(s => s.label);
+                if (unsynced.length > 0) {
+                    alerts.push({ text: `Sensor clocks are not in sync yet (${unsynced.join(', ')}). ` +
+                        'Times are unreliable. This normally clears a few minutes after start-up.' });
+                }
                 for (const s of lastSensors) {
                     if (s.status === 'offline') {
                         alerts.push({ error: true, text: `${s.label} sensor is offline` });
                         continue;
-                    }
-                    if (s.clock_ok === false) {
-                        alerts.push({ text: `${s.label} sensor clock is out of sync. Times are unreliable.` });
                     }
                     if (s.beam_stuck) {
                         alerts.push({ text: `${s.label} beam is blocked. Check the laser alignment.` });
@@ -1370,6 +1481,12 @@
             });
             document.getElementById('alignment-rows').innerHTML = rows.join('') ||
                 '<div class="setting-note">No sensor data yet.</div>';
+        }
+
+        // On the timer's own screen the dots are the shortcut to alignment. Not on
+        // phones: opening it pauses timing for everyone, too much for a stray tap.
+        function dotsTapped() {
+            if (IS_KIOSK) openAlignment();
         }
 
         async function openAlignment() {
@@ -1504,7 +1621,19 @@
         function updateAutoRearmOptions() {
             const enabled = document.getElementById('auto-rearm-enabled').checked;
             document.getElementById('auto-rearm-options').style.opacity = enabled ? '1' : '0.4';
-            document.getElementById('auto-rearm-seconds').disabled = !enabled;
+            for (const id of ['auto-rearm-seconds', 'btn-rearm-less', 'btn-rearm-more']) {
+                document.getElementById(id).disabled = !enabled;
+            }
+        }
+
+        // The touchscreen has no keyboard. One second at a time up to 10, then fives.
+        function stepAutoRearm(direction) {
+            const input = document.getElementById('auto-rearm-seconds');
+            const value = Math.round(Number(input.value)) || 0;
+            let next;
+            if (direction > 0) next = value < 10 ? value + 1 : Math.floor(value / 5) * 5 + 5;
+            else next = value <= 10 ? value - 1 : Math.ceil(value / 5) * 5 - 5;
+            input.value = String(Math.max(0, Math.min(next, 30 * 60)));
         }
 
         document.getElementById('auto-rearm-enabled').addEventListener('change', updateAutoRearmOptions);
@@ -1546,6 +1675,8 @@
             loadSettings();
             connectWebSocket();
             setInterval(checkConnection, 2000);
+            // Countdown to the automatic rearm
+            setInterval(() => { if (rearmAt !== null) renderStatePill(); }, 500);
             // Some browsers (notably Safari) populate voices asynchronously.
             if (speechSupported()) {
                 try {

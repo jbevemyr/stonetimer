@@ -208,7 +208,7 @@ sudo reboot
 
 ## Boot splash screen (optional)
 
-A boot splash can be shown during OS startup: the StoneTimer logo and a to-scale
+A boot splash can be shown during OS startup: the StoneTimer wordmark and a to-scale
 sketch of the sheet with the two timed segments (back → hog, hog → hog).
 Enable it with a custom Plymouth theme:
 

@@ -1,47 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="480" viewBox="0 0 800 480">
-  <!-- StoneTimer boot splash. Sheet drawn to scale: 3.6 px per foot.
-       Back line -> near hog = 27 ft, near hog -> far hog = 72 ft,
-       far hog -> far tee = 21 ft, house radius 6 ft. -->
   <rect width="800" height="480" fill="#000"/>
-  <g transform="translate(-18,-14)">
-    <!-- Logo: two half-discs touching at the centre -->
-    <g stroke="#fff" stroke-width="8" stroke-linejoin="round">
-      <path d="M 80 172 L 220 172 A 70 70 0 0 1 80 172 Z" fill="#ff80ec"/>
-      <path d="M 80 312 L 220 312 A 70 70 0 0 0 80 312 Z" fill="#fba041"/>
-    </g>
-
-    <!-- Wordmark -->
-    <text x="254" y="230" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700"
-          font-size="76" fill="#fff" letter-spacing="-1">StoneTimer</text>
-
-    <!-- Timing brackets -->
-    <g font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="15"
+  <!-- Same sheet as before, scaled x1.4 (5.04 px per foot) and centred. -->
+  <g transform="translate(400,240) scale(1.4) translate(-502,-259)">
+    <text x="502" y="226" font-family="DejaVu Sans, Arial, sans-serif" font-weight="700"
+          font-size="68" fill="#fff" letter-spacing="-1" text-anchor="middle">StoneTimer</text>
+    <g font-family="DejaVu Sans, Arial, sans-serif" font-weight="700" font-size="13"
        letter-spacing="1.5" text-anchor="middle">
       <path d="M 300 282 V 272 H 397 V 282" fill="none" stroke="#ff80ec" stroke-width="3"/>
       <text x="348.5" y="263" fill="#ff80ec">BACK → HOG</text>
       <path d="M 397 282 V 272 H 657 V 282" fill="none" stroke="#fba041" stroke-width="3"/>
       <text x="527" y="263" fill="#fba041">HOG → HOG</text>
     </g>
-
-    <!-- Sheet, top-down -->
     <g stroke="#fff" fill="none">
       <line x1="244" y1="290" x2="760" y2="290" stroke-width="2"/>
       <line x1="244" y1="344" x2="760" y2="344" stroke-width="2"/>
       <line x1="244" y1="317" x2="760" y2="317" stroke-width="1" opacity="0.25"/>
-      <line x1="300" y1="290" x2="300" y2="344" stroke-width="2"/>            <!-- back line -->
-      <line x1="397" y1="290" x2="397" y2="344" stroke-width="4"/>            <!-- near hog -->
-      <line x1="657" y1="290" x2="657" y2="344" stroke-width="4"/>            <!-- far hog -->
-      <line x1="733" y1="290" x2="733" y2="344" stroke-width="1" opacity="0.5"/> <!-- far tee -->
+      <line x1="300" y1="290" x2="300" y2="344" stroke-width="2"/>
+      <line x1="397" y1="290" x2="397" y2="344" stroke-width="4"/>
+      <line x1="657" y1="290" x2="657" y2="344" stroke-width="4"/>
+      <line x1="733" y1="290" x2="733" y2="344" stroke-width="1" opacity="0.5"/>
     </g>
-    <!-- Far house -->
     <g fill="none">
       <circle cx="733" cy="317" r="21.6" stroke="#ff80ec" stroke-width="3"/>
       <circle cx="733" cy="317" r="14.4" stroke="#fff" stroke-width="1.5" opacity="0.6"/>
       <circle cx="733" cy="317" r="7.2" stroke="#fba041" stroke-width="3"/>
       <circle cx="733" cy="317" r="1.8" fill="#fff"/>
     </g>
-
-    <!-- Stone being delivered, crossing towards the back line -->
     <g stroke="#fff" stroke-linecap="round" stroke-width="2" opacity="0.7">
       <line x1="250" y1="311" x2="266" y2="311"/>
       <line x1="246" y1="317" x2="266" y2="317"/>
